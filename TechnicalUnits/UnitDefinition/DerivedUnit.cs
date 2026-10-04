@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace TechnicalUnits.UnitDefinition;
 
@@ -13,15 +13,15 @@ public class DerivedUnit : Unit
 
     /// <summary>
     /// Initializes a <see cref="DerivedUnit" /> that converts to/from its base unit by a
-    /// simple multiplicative factor (<c>baseValue = derivedValue / factor</c>).
+    /// simple multiplicative factor (<c>baseValue = derivedValue * factor</c>).
     /// </summary>
     /// <param name="name">A unique identifier for the unit.</param>
     /// <param name="symbol">The display symbol.</param>
-    /// <param name="baseConvFactor">The factor such that <c>derivedValue = baseValue * factor</c>.</param>
+    /// <param name="baseConvFactor">The factor such that <c>baseValue = derivedValue * factor</c>.</param>
     /// <param name="baseUnit">The base <see cref="Unit" /> this unit derives from.</param>
     /// <exception cref="ArgumentNullException">Any reference parameter is <c>null</c>.</exception>
     public DerivedUnit(string name, string symbol, double baseConvFactor, Unit baseUnit)
-        : base(name, symbol, baseUnit.Dimensions)
+        : base(name, symbol, (baseUnit ?? throw new ArgumentNullException(nameof(baseUnit))).Dimensions)
     {
         if (name == null)
             throw new ArgumentNullException(nameof(name));
@@ -45,7 +45,7 @@ public class DerivedUnit : Unit
     /// <param name="baseUnit">The base <see cref="Unit" /> this unit derives from.</param>
     /// <exception cref="ArgumentNullException">Any parameter is <c>null</c>.</exception>
     public DerivedUnit(string name, string symbol, Func<double, double> fromBaseUnitFunc, Func<double, double> toBaseUnitFunc, Unit baseUnit)
-        : base(name, symbol, baseUnit.Dimensions)
+        : base(name, symbol, (baseUnit ?? throw new ArgumentNullException(nameof(baseUnit))).Dimensions)
     {
         if (name == null)
             throw new ArgumentNullException(nameof(name));
@@ -79,7 +79,7 @@ public class DerivedUnit : Unit
         if (_fromBaseUnitFunc != null)
             return _fromBaseUnitFunc(value);
 
-        return value * BaseConversionFactor;
+        return value / BaseConversionFactor;
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public class DerivedUnit : Unit
         if (_toBaseUnitFunc != null)
             return _toBaseUnitFunc(value);
 
-        return value / BaseConversionFactor;
+        return value * BaseConversionFactor;
     }
 
     #endregion

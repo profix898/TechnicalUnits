@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TechnicalUnits.Formatting;
 using TechnicalUnits.Math.Expressions;
 using static System.Char;
@@ -37,7 +37,7 @@ internal static class CharMatchHelper
     public static bool IsBlank(char ch) => ch is ' ' or '\t' or '\r' or '\n';
 
     /// <summary>Determines whether <paramref name="ch" /> is an invalid (grouping) character for parser context.</summary>
-    public static bool IsInvalidChar(char ch) => ch is '(' or ')';
+    public static bool IsInvalidChar(char ch) => ch is '(' or ')' or ';' or '[' or ']';
 
     /// <summary>Determines whether <paramref name="ch" /> is a math operator character.</summary>
     public static bool IsOperator(char ch) => OperatorExpression.IsOperator(ch);

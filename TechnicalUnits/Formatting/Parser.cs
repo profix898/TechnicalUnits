@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Globalization;
+using TechnicalUnits.UnitDefinition;
 using TechnicalUnits.Internal;
-using static System.Math;
 using static TechnicalUnits.Internal.CharMatchHelper;
 
 namespace TechnicalUnits.Formatting;
@@ -28,12 +29,11 @@ public static class Parser
         public readonly StringBuilder decStr = new StringBuilder();
         public readonly List<Exception> warnings = [];
 
-        public double unitConvFactor = 1.0;
-        public Exception? alternateUnitWarning;
+        public DerivedUnit? alternateUnit;
 
         public ParserPartEnum currentPart = ParserPartEnum.PreDecPart;
-        public decimal preDecVal;
-        public decimal postDecVal;
+        public double preDecVal;
+        public double postDecVal;
 
         public int sign = 1;
         public bool siPrefixFound;
@@ -58,6 +58,20 @@ public static class Parser
     /// <returns>The parsed numeric value, converted to the base unit.</returns>
     public static double ParseString(string strValue, UnitOptions unitOptions, FormattingOptions? formattingOptions = null, List<Exception>? warnings = null)
     {
+        formattingOptions ??= FormattingOptions.Default;
+
+        var special = strValue.Trim();
+        var symbol = unitOptions.Unit.Symbol;
+        if (symbol.Length > 0 && special.EndsWith(symbol, StringComparison.Ordinal))
+            special = special.Substring(0, special.Length - symbol.Length).TrimEnd();
+        if (special == "∞" || special == "+∞" || special.Equals("Infinity", StringComparison.OrdinalIgnoreCase)
+            || special.Equals("+Infinity", StringComparison.OrdinalIgnoreCase) || special == formattingOptions.NumberFormat.PositiveInfinitySymbol)
+            return Double.PositiveInfinity;
+        if (special == "-∞" || special.Equals("-Infinity", StringComparison.OrdinalIgnoreCase) || special == formattingOptions.NumberFormat.NegativeInfinitySymbol)
+            return Double.NegativeInfinity;
+        if (special.Equals("NaN", StringComparison.OrdinalIgnoreCase) || special == formattingOptions.NumberFormat.NaNSymbol)
+            return Double.NaN;
+
         // Append a trailing space as a sentinel to force the state machine to finalize
         // pending accumulation states (e.g., PreDecNum) when the input ends with digits.
         var state = ParseStringInternal(strValue.Trim() + " ", unitOptions, formattingOptions ?? FormattingOptions.Default);
@@ -70,7 +84,22 @@ public static class Parser
 
         warnings?.AddRange(state.warnings);
 
-        return state.sign * value * state.unitConvFactor * Pow(10, state.expSign * state.exp);
+        // Parse mantissa and exponent together so subnormal powers do not underflow first.
+        var scaled = Scale(state.sign * value, state.expSign * state.exp);
+        return state.alternateUnit?.ToBase(scaled) ?? scaled;
+    }
+
+    private static double Scale(double value, int exponent)
+    {
+        if (exponent == 0 || Double.IsInfinity(value) || Double.IsNaN(value)) return value;
+        var mantissa = value.ToString("R", CultureInfo.InvariantCulture);
+        var index = mantissa.IndexOf('E');
+        if (index >= 0)
+        {
+            exponent = checked(exponent + Int32.Parse(mantissa.Substring(index + 1), CultureInfo.InvariantCulture));
+            mantissa = mantissa.Substring(0, index);
+        }
+        return Double.Parse(mantissa + "e" + exponent.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
     }
 
     private static ParserState ParseStringInternal(string strValue, UnitOptions unitOptions, FormattingOptions formattingOptions)
@@ -85,6 +114,11 @@ public static class Parser
         var oldi = i;
 
         DiscoverUnitAtEndOfString(ref strValue, unitOptions, formattingOptions, state);
+        if (Double.TryParse(strValue, NumberStyles.Float, formattingOptions.NumberFormat, out var numeric))
+        {
+            state.preDecVal = numeric;
+            return state;
+        }
 
         while (state.currentPart != ParserPartEnum.EndOfStrPart && i < strValue.Length)
         {
@@ -101,6 +135,11 @@ public static class Parser
             switch (state.currentPart)
             {
                 case ParserPartEnum.PreDecPart:
+                    if (IsDecSep(ch.ToString(), formattingOptions))
+                    {
+                        state.currentPart = ParserPartEnum.DecSepPart;
+                        break;
+                    }
                     if (IsSign(ch))
                     {
                         state.currentPart = ParserPartEnum.PreDecSign;
@@ -118,6 +157,11 @@ public static class Parser
                     break;
 
                 case ParserPartEnum.PreDecSign:
+                    if (IsDecSep(ch.ToString(), formattingOptions))
+                    {
+                        state.currentPart = ParserPartEnum.DecSepPart;
+                        break;
+                    }
                     if (IsSign(ch))
                     {
                         if (IsNegativeSign(ch))
@@ -144,7 +188,7 @@ public static class Parser
                         break;
                     }
 
-                    if (!Int32.TryParse(state.decStr.ToString(), out var preDecVal))
+                    if (!Double.TryParse(state.decStr.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var preDecVal))
                     {
                         state.warnings.Add(new FormatException($"Failed to parse pre-decimal value: '{state.decStr}'."));
                         preDecVal = 0;
@@ -156,7 +200,7 @@ public static class Parser
 
                 case ParserPartEnum.DecSepPart:
                     str = state.chrStr.ToString();
-                    if (SIPrefixes.IsSIPrefix(str, out exp))
+                    if (SIPrefixes.IsSIPrefix(str, out exp) && !(SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || IsSign(ch))))
                     {
                         // Check a more 'greedy' variety to avoid mistaking prefix words for single chars
                         FindGreedySIMatch(strValue, state, ref i, ref exp);
@@ -168,7 +212,7 @@ public static class Parser
                         break;
                     }
 
-                    if (SIPrefixes.IsExpPrefix(str))
+                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || IsSign(ch)))
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.ExpPart;
@@ -182,7 +226,7 @@ public static class Parser
                         break;
                     }
 
-                    if (IsUnit(str, unitOptions, ref state.unitConvFactor) > 0)
+                    if (MatchUnit(str, unitOptions, state) > 0)
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.PostDecPart;
@@ -207,7 +251,7 @@ public static class Parser
 
                 case ParserPartEnum.PostDecPart:
                     str = state.chrStr.ToString();
-                    if (!state.siPrefixFound && SIPrefixes.IsSIPrefix(str, out exp))
+                    if (!state.siPrefixFound && SIPrefixes.IsSIPrefix(str, out exp) && !(SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || IsSign(ch))))
                     {
                         // Check a more 'greedy' variety to avoid mistaking prefix words for single chars
                         FindGreedySIMatch(strValue, state, ref i, ref exp);
@@ -220,14 +264,14 @@ public static class Parser
                         break;
                     }
 
-                    if (SIPrefixes.IsExpPrefix(str))
+                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || IsSign(ch)))
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.ExpPart;
                         break;
                     }
 
-                    if (IsUnit(str, unitOptions, ref state.unitConvFactor) > 0)
+                    if (MatchUnit(str, unitOptions, state) > 0)
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.SuffixPart;
@@ -254,19 +298,19 @@ public static class Parser
                         break;
                     }
 
-                    if (!Decimal.TryParse(state.decStr.ToString(), out var postDecVal))
+                    if (!Double.TryParse("0." + state.decStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var postDecVal))
                     {
                         state.warnings.Add(new FormatException($"Failed to parse post-decimal value: '{state.decStr}'."));
                         postDecVal = 0;
                     }
-                    state.postDecVal = (decimal) Pow(10, -1 * state.decStr.Length) * postDecVal;
+                    state.postDecVal = postDecVal;
                     state.decStr.Clear();
                     state.currentPart = ParserPartEnum.PostPostDecPart;
                     break;
 
                 case ParserPartEnum.PostPostDecPart:
                     str = state.chrStr.ToString();
-                    if (!state.siPrefixFound && SIPrefixes.IsSIPrefix(str, out exp))
+                    if (!state.siPrefixFound && SIPrefixes.IsSIPrefix(str, out exp) && !(SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || IsSign(ch))))
                     {
                         // Check a more 'greedy' variety to avoid mistaking prefix words for single chars
                         FindGreedySIMatch(strValue, state, ref i, ref exp);
@@ -279,14 +323,14 @@ public static class Parser
                         break;
                     }
 
-                    if (SIPrefixes.IsExpPrefix(str))
+                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || IsSign(ch)))
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.ExpPart;
                         break;
                     }
 
-                    if (IsUnit(str, unitOptions, ref state.unitConvFactor) > 0)
+                    if (MatchUnit(str, unitOptions, state) > 0)
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.EndOfStrPart;
@@ -355,7 +399,7 @@ public static class Parser
 
                 case ParserPartEnum.SuffixPart:
                     str = state.chrStr.ToString();
-                    if (!state.siPrefixFound && SIPrefixes.IsSIPrefix(str, out exp))
+                    if (!state.siPrefixFound && SIPrefixes.IsSIPrefix(str, out exp) && !(SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || IsSign(ch))))
                     {
                         // Check a more 'greedy' variety to avoid mistaking prefix words for single chars
                         FindGreedySIMatch(strValue, state, ref i, ref exp);
@@ -368,7 +412,7 @@ public static class Parser
                         break;
                     }
 
-                    if (IsUnit(str, unitOptions, ref state.unitConvFactor) > 0)
+                    if (MatchUnit(str, unitOptions, state) > 0)
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.EndOfStrPart;
@@ -389,7 +433,7 @@ public static class Parser
 
                 case ParserPartEnum.UnitPart:
                     str = state.chrStr.ToString();
-                    if (IsUnit(str, unitOptions, ref state.unitConvFactor) > 0)
+                    if (MatchUnit(str, unitOptions, state) > 0)
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.EndOfStrPart;
@@ -417,9 +461,6 @@ public static class Parser
             }
         }
 
-        if (!state.siPrefixFound && state.alternateUnitWarning != null)
-            state.warnings.Add(state.alternateUnitWarning);
-
         return state;
     }
 
@@ -439,11 +480,13 @@ public static class Parser
 
         warnings?.AddRange(state.warnings);
 
-        return state.sign * value * state.unitConvFactor * Pow(10, state.expSign * state.exp);
+        // Parse mantissa and exponent together so subnormal powers do not underflow first.
+        var scaled = Scale(state.sign * value, state.expSign * state.exp);
+        return state.alternateUnit?.ToBase(scaled) ?? scaled;
     }
 
     // This is a stripped down version of ParseStringStateMachine that does not require look-ahead, at the expense of unit and SI identification completeness
-    private static ParserState ParseStreamInternal(StringReaderLookahead stringReader, UnitOptions unitOptions, FormattingOptions formattingOption)
+    private static ParserState ParseStreamInternal(StringReaderLookahead stringReader, UnitOptions unitOptions, FormattingOptions formattingOptions)
     {
         var state = new ParserState();
 
@@ -474,6 +517,11 @@ public static class Parser
             switch (state.currentPart)
             {
                 case ParserPartEnum.PreDecPart:
+                    if (IsDecSep(ch.ToString(), formattingOptions))
+                    {
+                        state.currentPart = ParserPartEnum.DecSepPart;
+                        break;
+                    }
                     if (IsSign(ch))
                     {
                         state.currentPart = ParserPartEnum.PreDecSign;
@@ -491,6 +539,11 @@ public static class Parser
                     break;
 
                 case ParserPartEnum.PreDecSign:
+                    if (IsDecSep(ch.ToString(), formattingOptions))
+                    {
+                        state.currentPart = ParserPartEnum.DecSepPart;
+                        break;
+                    }
                     if (IsSign(ch))
                     {
                         if (IsNegativeSign(ch)) // Only minus sign changes the sign ...
@@ -517,7 +570,7 @@ public static class Parser
                         break;
                     }
 
-                    if (!Int32.TryParse(state.decStr.ToString(), out var preDecValStream))
+                    if (!Double.TryParse(state.decStr.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var preDecValStream))
                     {
                         state.warnings.Add(new FormatException($"Failed to parse pre-decimal value: '{state.decStr}'."));
                         preDecValStream = 0;
@@ -530,7 +583,7 @@ public static class Parser
                 case ParserPartEnum.DecSepPart:
                     str = state.chrStr.ToString();
 
-                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric((char) stringReader.Peek(1)) || (IsSign((char) stringReader.Peek(1)) && IsNumeric((char) stringReader.Peek(2)))))
+                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || (IsSign(ch) && IsNumeric((char) stringReader.Peek(1)))))
                     {
                         // Valid format of exponential notation found
                         state.chrStr.Clear(); // Reset the appending
@@ -538,7 +591,7 @@ public static class Parser
                         break;
                     }
 
-                    if (IsDecSep(str, formattingOption))
+                    if (IsDecSep(str, formattingOptions))
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.PostDecPart;
@@ -546,7 +599,7 @@ public static class Parser
                     }
 
                     // Handle SI and unit strings
-                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOption, state, out _, out _))
+                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOptions, state, out _, out _))
                     {
                         state.currentPart = ParserPartEnum.PostDecPart;
                         break;
@@ -582,7 +635,7 @@ public static class Parser
 
                 case ParserPartEnum.PostDecPart:
                     str = state.chrStr.ToString();
-                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric((char) stringReader.Peek(1)) || (IsSign((char) stringReader.Peek(1)) && IsNumeric((char) stringReader.Peek(2)))))
+                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || (IsSign(ch) && IsNumeric((char) stringReader.Peek(1)))))
                     {
                         // Valid format of exponential notation found
                         state.chrStr.Clear(); // Reset the appending
@@ -590,7 +643,7 @@ public static class Parser
                         break;
                     }
 
-                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOption, state, out _, out _))
+                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOptions, state, out _, out _))
                     {
                         state.currentPart = ParserPartEnum.SuffixPart;
                         break;
@@ -627,19 +680,19 @@ public static class Parser
                         break;
                     }
 
-                    if (!Decimal.TryParse(state.decStr.ToString(), out var postDecValStream))
+                    if (!Double.TryParse("0." + state.decStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var postDecValStream))
                     {
                         state.warnings.Add(new FormatException($"Failed to parse post-decimal value: '{state.decStr}'."));
                         postDecValStream = 0;
                     }
-                    state.postDecVal = (decimal) Pow(10, -1 * state.decStr.Length) * postDecValStream;
+                    state.postDecVal = postDecValStream;
                     state.decStr.Clear();
                     state.currentPart = ParserPartEnum.PostPostDecPart;
                     break;
 
                 case ParserPartEnum.PostPostDecPart:
                     str = state.chrStr.ToString();
-                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric((char) stringReader.Peek(1)) || (IsSign((char) stringReader.Peek(1)) && IsNumeric((char) stringReader.Peek(2)))))
+                    if (SIPrefixes.IsExpPrefix(str) && (IsNumeric(ch) || (IsSign(ch) && IsNumeric((char) stringReader.Peek(1)))))
                     {
                         // Valid format of exponential notation found
                         state.chrStr.Clear(); // Reset the appending
@@ -647,7 +700,7 @@ public static class Parser
                         break;
                     }
 
-                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOption, state, out siFound, out unitFound))
+                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOptions, state, out siFound, out unitFound))
                     {
                         if (siFound)
                             state.currentPart = ParserPartEnum.SuffixPart; // If only SI is found, goto suffix
@@ -730,7 +783,7 @@ public static class Parser
 
                 case ParserPartEnum.SuffixPart:
                     str = state.chrStr.ToString();
-                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOption, state, out siFound, out unitFound))
+                    if (ParseStreamHandleUnit(stringReader, unitOptions, formattingOptions, state, out siFound, out unitFound))
                     {
                         if (siFound)
                             state.currentPart = ParserPartEnum.UnitPart; // If only SI is found, goto suffix
@@ -765,7 +818,7 @@ public static class Parser
 
                 case ParserPartEnum.UnitPart:
                     str = state.chrStr.ToString();
-                    if (IsUnit(str, unitOptions, ref state.unitConvFactor) > 0)
+                    if (MatchUnit(str, unitOptions, state) > 0)
                     {
                         state.chrStr.Clear(); // Reset the appending
                         state.currentPart = ParserPartEnum.EndOfStrPart;
@@ -806,9 +859,6 @@ public static class Parser
             }
         }
 
-        if (!state.siPrefixFound && state.alternateUnitWarning != null)
-            state.warnings.Add(state.alternateUnitWarning);
-
         return state;
     }
 
@@ -828,6 +878,15 @@ public static class Parser
     private static bool ParseStreamHandleUnit(StringReaderLookahead stringReader, UnitOptions unitOptions, FormattingOptions formattingOptions, ParserState state, out bool siFound,
                                               out bool unitFound)
     {
+        // Do not consume E as exa when it begins a scientific exponent.
+        if (SIPrefixes.IsExpPrefix((char) stringReader.Peek())
+            && (IsNumeric((char) stringReader.Peek(1))
+                || (IsSign((char) stringReader.Peek(1)) && IsNumeric((char) stringReader.Peek(2)))))
+        {
+            siFound = unitFound = false;
+            return false;
+        }
+
         // Use look-ahead to the next whitespace, number, operand or invalid character
         siFound = false;
         unitFound = false;
@@ -856,6 +915,7 @@ public static class Parser
         if (unitCnt > 0)
             unitFound = true;
 
+        strValue = strValue.TrimEnd();
         if (SIPrefixes.IsSIPrefix(strValue, out var exp))
         {
             // Check a more 'greedy' variety to avoid mistaking prefix words for single chars
@@ -883,66 +943,33 @@ public static class Parser
 
     #region SIUnitMatch
 
+    private static int MatchUnit(string text, UnitOptions options, ParserState state)
+    {
+        foreach (var unit in options.GetSortedUnits())
+        {
+            if (!StrEndsWithPattern(text, unit.Symbol)) continue;
+            if (!ReferenceEquals(unit.BaseUnit, options.Unit))
+                throw new AmbiguousUnitException("No conversion to the selected base unit available.", unit);
+            state.alternateUnit = unit;
+            return unit.Symbol.Length;
+        }
+        return 0;
+    }
+
     private static int DiscoverUnitAtEndOfString(ref string strValue, UnitOptions unitOptions, FormattingOptions formattingOptions, ParserState state)
     {
-        if (strValue.Length == 0)
-            return 0;
-
-        state.alternateUnitWarning = null;
-
-        var unitCnt = 0;
-
-        var whiteCnt = 0;
-        while (IsBlank(strValue[strValue.Length - whiteCnt - 1]))
-            whiteCnt++;
-
-        foreach (var unit in unitOptions.GetSortedUnits()) // For all units symbols (from the longest to the shortest)
+        var trimmed = strValue.TrimEnd();
+        if (trimmed.Length == 0) return 0;
+        foreach (var unit in unitOptions.GetSortedUnits())
         {
-            if (!String.IsNullOrEmpty(unit.Symbol) && SIPrefixes.ContainsSIPrefix(unit.Symbol, out var ambPrefix)) // Check whether this unit symbol can be mistaken as an SI prefix
-            {
-                // Special case: Remove first occurence of unit symbol starting from the end of the string
-                var k = strValue.Length - unit.Symbol.Length - whiteCnt;
-                while (k >= 0)
-                {
-                    var unitCandidate = SubstringTolerant(strValue, k, unit.Symbol.Length);
-                    if (unitCandidate == unit.Symbol)
-                    {
-                        // Unit found
-                        IsUnit(unitCandidate, unitOptions, ref state.unitConvFactor);
-
-                        unitCnt++;
-
-                        strValue = SubstringTolerant(strValue, 0, k) + SubstringTolerant(strValue, k + unit.Symbol.Length, strValue.Length);
-                        state.alternateUnitWarning =
-                            new AmbiguousUnitException($"(Alternate) Unit \'{unit.Symbol}\' is ambiguous with a SI prefix \'{ambPrefix
-                            }\' and has been ignored. \nPlease enter unit and prefix if this prefix is desired.", unit, ambPrefix);
-
-                        break;
-                    }
-
-                    if (!formattingOptions.UnitMustBeAtEnd)
-                        k--;
-                    else
-                        break;
-                }
-            }
-            else
-            {
-                // Unit does not contain an SI prefix and is safe to remove (when taking unitConvFactor into account)
-                if (StrEndsWithPattern(strValue, unit.Symbol))
-                {
-                    var unitLength = unit.Symbol.Length;
-                    state.unitConvFactor = unit.BaseConversionFactor;
-                    strValue = SubstringTolerant(strValue, 0, strValue.Length - unitLength);
-
-                    unitCnt++;
-
-                    break;
-                }
-            }
+            if (unit.Symbol.Length == 0) continue;
+            var index = trimmed.LastIndexOf(unit.Symbol, StringComparison.Ordinal);
+            if (index < 0 || (formattingOptions.UnitMustBeAtEnd && index + unit.Symbol.Length != trimmed.Length)) continue;
+            MatchUnit(unit.Symbol, unitOptions, state);
+            strValue = trimmed.Remove(index, unit.Symbol.Length) + " ";
+            return 1;
         }
-
-        return unitCnt;
+        return 0;
     }
 
     private static void FindGreedySIMatch(string strValue, ParserState state, ref int i, ref int exp)

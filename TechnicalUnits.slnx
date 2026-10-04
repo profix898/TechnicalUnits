@@ -4,6 +4,9 @@
     <Project Path="Demo/DemoConsole/DemoConsole.csproj" />
     <Project Path="Demo/DemoWinForms/DemoWinForms.csproj" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/TechnicalUnits.Tests/TechnicalUnits.Tests.csproj" />
+  </Folder>
   <Project Path="TechnicalUnits.Avalonia/TechnicalUnits.Avalonia.csproj" />
   <Project Path="TechnicalUnits.WinForms/TechnicalUnits.WinForms.csproj" />
   <Project Path="TechnicalUnits/TechnicalUnits.csproj" />

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TechnicalUnits.Formatting;
 
@@ -23,14 +23,14 @@ internal static class SIPrefixes
     public static readonly string[] PrefixesSI =
     [
         "y", "z", "a", "f", "p", "n", "µ", "m", "c", "d",
-        "", "h", "k", "M", "G", "T", "P", "E", "Z", "Y"
+        "da", "h", "k", "M", "G", "T", "P", "E", "Z", "Y"
     ];
 
     /// <summary>SI prefix symbols (ASCII-safe, e.g. "u" for micro), index-aligned with <see cref="Exponents" />.</summary>
     public static readonly string[] PrefixesSIAz =
     [
         "y", "z", "a", "f", "p", "n", "u", "m", "c", "d",
-        "", "h", "k", "M", "G", "T", "P", "E", "Z", "Y"
+        "da", "h", "k", "M", "G", "T", "P", "E", "Z", "Y"
     ];
 
     /// <summary>SI prefix English names, index-aligned with <see cref="Exponents" />.</summary>

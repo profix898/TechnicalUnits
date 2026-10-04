@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
@@ -71,6 +71,13 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     public TechnicalUnitsUpDown()
     {
         _mixin = new TechnicalUnitsControlMixin(this);
+        // Mutable options and visual content belong to an individual control.
+        SetCurrentValue(FormattingOptionsProperty, new FormattingOptions());
+        SetCurrentValue(UnitOptionsProperty, new UnitOptions());
+        SetCurrentValue(MathModeIconProperty, new TextBlock
+        {
+            Text = "π", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5)
+        });
 
         Initialized += (_, _) =>
         {
@@ -635,6 +642,7 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
         if (!_isInternalUpdate)
             UpdateText();
 
+        SetValidSpinDirection();
         RaiseEvent(new UpDownValueChangedEventArgs(ValueChangedEvent, oldValue, newValue));
     }
 

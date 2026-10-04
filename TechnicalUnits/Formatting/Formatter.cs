@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Text;
 using TechnicalUnits.Internal;
@@ -30,6 +30,19 @@ public static class Formatter
     {
         formattingOptions ??= FormattingOptions.Default;
 
+        if (Double.IsNaN(value) || Double.IsInfinity(value))
+            return value.ToString(formattingOptions.NumberFormat) + formattingOptions.SISeparator + unitOptions.Unit;
+
+        if (formattingOptions.FractionalPrecision < 0 || formattingOptions.FractionalPrecision > 15)
+            throw new ArgumentOutOfRangeException(nameof(formattingOptions.FractionalPrecision));
+
+        // Shorthand requires an actual SI prefix. Outside that range use scientific notation.
+        if (formattingOptions.PrefixOrUnitAsDecimalSeparator && value != 0 && (Abs(value) < 1e-24 || Abs(value) >= 1e27))
+        {
+            formattingOptions = formattingOptions.Clone();
+            formattingOptions.SIStyle = SIStyles.SIStyleFloat;
+        }
+
         int sign;
 
         if (value < 0)
@@ -41,17 +54,22 @@ public static class Formatter
             sign = 1;
 
         // Round to significant digits
-        value = Round(value, formattingOptions.SignificantDigits);
+        // Decimal-place rounding destroys small quantities (e.g. picofarads).
+        // General-format rounding retains significant digits across the double range.
+        var digits = Max(1, Min(15, formattingOptions.SignificantDigits));
+        var rounded = Double.Parse(value.ToString("G" + digits, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        if (!Double.IsInfinity(rounded)) value = rounded;
 
         // Case: SIStyleFloat (simple number formatting)
-        if (formattingOptions.SIStyle == SIStyles.SIStyleFloat)
+        if (formattingOptions.SIStyle == SIStyles.SIStyleFloat || (value != 0 && (value < 1e-306 || value >= 1e306)))
         {
-            var formatInfo = new NumberFormatInfo
-            {
-                NumberDecimalSeparator = formattingOptions.NumberFormat.NumberDecimalSeparator, NumberGroupSeparator = formattingOptions.NumberFormat.NumberGroupSeparator
-            };
-
-            var resultString = new StringBuilder((sign * value).ToString($"g{formattingOptions.SignificantDigits + 1:D}", formatInfo));
+            var numeric = (sign * value).ToString($"g{digits:D}", formattingOptions.NumberFormat);
+            // Rounding MaxValue to fewer digits may produce an unrepresentable number.
+            if (Double.IsInfinity(Double.Parse(numeric, formattingOptions.NumberFormat)))
+                numeric = (sign * value).ToString("R", formattingOptions.NumberFormat);
+            if (sign > 0 && formattingOptions.ForceSign)
+                numeric = formattingOptions.NumberFormat.PositiveSign + numeric;
+            var resultString = new StringBuilder(numeric);
             resultString.Append(formattingOptions.UnitSeparator);
             resultString.Append(unitOptions.Unit);
 
@@ -65,8 +83,22 @@ public static class Formatter
         value /= Pow(1000.0, exp3);
 
         // There should be a maximum of 3 places before the double
-        if (Abs(value) > 1000.0)
+        if (Abs(value) > 1000.000000001)
             throw new InvalidOperationException("Internal Error: More than three orders of magnitude before the decimal separator.");
+
+        // Correct logarithm boundary error before rounding the scaled mantissa.
+        if (value >= 1000) { value /= 1000; exp3++; }
+        else if (value > 0 && value < 1) { value *= 1000; exp3--; }
+        value = Round(value, formattingOptions.FractionalPrecision);
+        if (value >= 1000) { value /= 1000; exp3++; }
+
+        // Rounding can cross the largest prefix even if the original value was inside it.
+        if (formattingOptions.PrefixOrUnitAsDecimalSeparator && (exp3 < -8 || exp3 > 8))
+        {
+            var fallback = formattingOptions.Clone();
+            fallback.SIStyle = SIStyles.SIStyleFloat;
+            return Format(sign * value * Pow(1000, exp3), unitOptions, fallback);
+        }
 
         var preDec = Truncate(value);
         var postDec = value - Truncate(value);
@@ -132,6 +164,8 @@ public static class Formatter
             try
             {
                 decSepStr = SIPrefixes.GetSIPrefix(exp3 * 3, unitOptions, formattingOptions, out unitPlaced);
+                // E followed by digits is scientific notation; spell out exa in shorthand.
+                if (decSepStr == "E") decSepStr = "exa";
             }
             catch (ArgumentOutOfRangeException)
             {

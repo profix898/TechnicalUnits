@@ -48,7 +48,7 @@ public sealed class TechnicalUnitsFormatProvider : IFormatProvider, ICustomForma
     public string Format(string? format, object? arg, IFormatProvider? formatProvider)
     {
         if (String.IsNullOrEmpty(format))
-            return FormatDefault(arg, formatProvider);
+            return FormatDefault(format, arg, FormattingOptions.NumberFormat);
 
         var upperFormat = format.ToUpperInvariant();
 
@@ -67,7 +67,7 @@ public sealed class TechnicalUnitsFormatProvider : IFormatProvider, ICustomForma
                 && arg is not ushort
                 && arg is not sbyte)
             {
-                return FormatDefault(arg, formatProvider);
+                return FormatDefault(format, arg, FormattingOptions.NumberFormat);
             }
 
             var value = Convert.ToDouble(arg);
@@ -77,7 +77,7 @@ public sealed class TechnicalUnitsFormatProvider : IFormatProvider, ICustomForma
         }
 
         // Fall back to default formatting for unrecognized formats
-        return FormatDefault(arg, formatProvider);
+        return FormatDefault(format, arg, FormattingOptions.NumberFormat);
     }
 
     private FormattingOptions GetFormattingOptionsWithPrecision(string format, string upperFormat)
@@ -96,10 +96,10 @@ public sealed class TechnicalUnitsFormatProvider : IFormatProvider, ICustomForma
         return FormattingOptions;
     }
 
-    private static string FormatDefault(object? arg, IFormatProvider? formatProvider)
+    private static string FormatDefault(string? format, object? arg, IFormatProvider? formatProvider)
     {
         if (arg is IFormattable formattable)
-            return formattable.ToString(null, formatProvider);
+            return formattable.ToString(format, formatProvider);
 
         return arg?.ToString() ?? String.Empty;
     }

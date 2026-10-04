@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -145,7 +145,11 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         get
         {
             if (UserEdit)
-                _mixin.TryUpdateValue(); // Try to convert pending user edit to numeric value
+            {
+                // The mixin reads Value as its fallback, so clear the flag before calling it.
+                UserEdit = false;
+                _mixin.TryUpdateValue();
+            }
 
             return _value;
         }

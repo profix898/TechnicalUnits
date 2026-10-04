@@ -11,8 +11,8 @@ namespace TechnicalUnits.Math;
 
 /// <summary>
 /// Evaluates mathematical expressions that may contain SI-prefixed numbers, unit symbols,
-/// built-in functions (sin, cos, sqrt, …), named constants (pi, e, c, …), and unit
-/// conversion brackets (<c>[°C>K]</c>).
+/// built-in functions (sin, cos, sqrt, ï¿½), named constants (pi, e, c, ï¿½), and unit
+/// conversion brackets (<c>[ï¿½C>K]</c>).
 /// </summary>
 /// <remarks>
 /// The evaluator uses the Shunting-Yard algorithm to convert infix notation into a
@@ -33,14 +33,14 @@ public sealed class MathEvaluator
     public MathEvaluator()
     {
         _functionList = new List<string>(FunctionExpression.GetFunctionNames());
-        _functionList.Sort();
+        _functionList.Sort(StringComparer.OrdinalIgnoreCase);
 
         _expressionCache = new Dictionary<string, ExpressionBase>(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
     /// Gets the dictionary of named constants available during evaluation.
-    /// Includes mathematical constants (pi, e) and physical constants (c, h, kB, …).
+    /// Includes mathematical constants (pi, e) and physical constants (c, h, kB, ï¿½).
     /// Entries can be added or removed at runtime.
     /// </summary>
     public Dictionary<string, double> Constants { get; } = new Dictionary<string, double>()
@@ -50,9 +50,9 @@ public sealed class MathEvaluator
 
         // Physical constants
         { "c", 299792458 }, // Speed of light in m/s
-        { "g", 9.80665 }, // Standard gravity in m/s²
-        { "h", 6.62607015e-34 }, // Planck's constant in J·s
-        { "hbar", 1.054571817e-34 }, // Reduced Planck's constant in J·s
+        { "g", 9.80665 }, // Standard gravity in m/sï¿½
+        { "h", 6.62607015e-34 }, // Planck's constant in Jï¿½s
+        { "hbar", 1.054571817e-34 }, // Reduced Planck's constant in Jï¿½s
         { "kB", 1.380649e-23 }, // Boltzmann constant in J/K
         { "NA", 6.02214076e23 }, // Avogadro's number
         { "Gc", 6.67430e-11 }, // Gravitational constant
@@ -62,7 +62,7 @@ public sealed class MathEvaluator
         { "mn", 1.67492749804e-27 }, // Neutron mass in kg
         { "mu0", 1.25663706212e-6 }, // Vacuum permeability
         { "eps0", 8.8541878128e-12 }, // Vacuum permittivity in F/m
-        { "R", 8.314462618 }, // Gas constant in J/(mol·K)
+        { "R", 8.314462618 }, // Gas constant in J/(molï¿½K)
         { "Ry", 2.1798723611035e-18 }, // Rydberg constant in J
         { "F", 96485.33212 }, // Faraday constant in C/mol
         { "Vm", 22.413962 }, // Molar volume of ideal gas at STP in L/mol
@@ -108,6 +108,9 @@ public sealed class MathEvaluator
 
             state.evaluationStack.Push(expression.Evaluate(state.parameters.ToArray()));
         }
+
+        if (state.evaluationStack.Count == 0)
+            throw new MathEvaluatorException("Expression contains no value.");
 
         var result = state.evaluationStack.Pop();
 
@@ -200,11 +203,11 @@ public sealed class MathEvaluator
         if (expression == null)
             throw new ArgumentNullException(nameof(expression));
 
-        if (_functionList.BinarySearch(functionName) >= 0)
+        if (_functionList.BinarySearch(functionName, StringComparer.OrdinalIgnoreCase) >= 0)
             throw new ArgumentException($"Function name '{functionName}' is already registered.", nameof(functionName));
 
         _functionList.Add(functionName);
-        _functionList.Sort();
+        _functionList.Sort(StringComparer.OrdinalIgnoreCase);
         _expressionCache.Add(functionName, expression);
     }
 
@@ -350,8 +353,8 @@ public sealed class MathEvaluator
         var lastType = state.lastType;
 
         var isNumber = NumberExpression.IsNumber(state.currentChar);
-        var isNegative = NumberExpression.IsNegativeSign(state.currentChar) && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol);
-        var isPositive = NumberExpression.IsPositiveSign(state.currentChar) && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol);
+        var isNegative = NumberExpression.IsNegativeSign(state.currentChar) && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol || lastType == TokenType.Comma);
+        var isPositive = NumberExpression.IsPositiveSign(state.currentChar) && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol || lastType == TokenType.Comma);
 
         if (!isNumber && !isNegative && !isPositive)
             return false;
@@ -442,6 +445,7 @@ public sealed class MathEvaluator
             {
                 hasStart = true;
 
+                state.nestedGroupDepth--;
                 if (state.symbolStack.Count == 0)
                     break;
 
@@ -453,7 +457,6 @@ public sealed class MathEvaluator
                     state.nestedFunctionDepth--;
                 }
 
-                state.nestedGroupDepth--;
                 break;
             }
 
@@ -479,6 +482,9 @@ public sealed class MathEvaluator
         if (nextChar == ')' || nextChar == ',' || nextChar == ';')
             throw new MathEvaluatorException($"Invalid character '{state.currentChar}'.");
 
+        while (state.symbolStack.Count > 0 && state.symbolStack.Peek() != "(")
+            state.expressionQueue.Enqueue(GetExpressionFromSymbol(state.symbolStack.Pop()));
+
         state.lastType = TokenType.Comma;
         return true;
     }
@@ -492,12 +498,9 @@ public sealed class MathEvaluator
         state.buffer.Append(state.currentChar);
 
         var peekChar = (char) state.expressionReader.Peek();
-        while (IsLetter(peekChar) || IsWhiteSpace(peekChar) || peekChar == '>' || peekChar == ']')
+        while (state.expressionReader.Peek() != -1)
         {
-            if (!IsWhiteSpace(peekChar))
-                state.buffer.Append((char) state.expressionReader.Read());
-            else
-                state.expressionReader.Read();
+            state.buffer.Append((char) state.expressionReader.Read());
 
             if (peekChar == ']')
                 break;

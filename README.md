@@ -1,5 +1,5 @@
-﻿TechnicalUnits
-==========
+TechnicalUnits
+
 [![Nuget](https://img.shields.io/nuget/v/TechnicalUnits?style=flat-square&logo=nuget&color=blue)](https://www.nuget.org/packages/TechnicalUnits)
 
 A .NET library for working with **SI units** and **engineering notation** - format numeric values with SI prefixes, parse user input back to base values, and define/convert between units.
@@ -221,7 +221,7 @@ using TechnicalUnits.UnitDefinition;
 double meters = SIUnits.Meter.Parse("10.0in", [Units.Inch, Units.Mil]);  // 0.254
 
 // Parse "10.0mil" as meters
-double meters2 = SIUnits.Meter.Parse("10.0mil", [Units.Inch, Units.Mil]); // 0.0000254
+double meters2 = SIUnits.Meter.Parse("10.0mil", [Units.Inch, Units.Mil]); // 0.000254
 ```
 
 ### Defining Custom Units
@@ -387,3 +387,27 @@ The `TechnicalUnitsControlMixin` provides smart up/down behavior based on keyboa
 ## License
 
 TechnicalUnits is licensed under the terms of the MIT license (<http://opensource.org/licenses/MIT>, see LICENSE.txt).
+
+## Testing and numeric conventions
+
+Run the executable xUnit test project with:
+
+```sh
+dotnet run --project Tests/TechnicalUnits.Tests -p:GeneratePackageOnBuild=false
+```
+
+Formatting is intended for display and rounds according to `SignificantDigits` and
+`FractionalPrecision`; roundtrips therefore preserve the displayed precision, not
+necessarily every bit of the original double. Fractional precision supports 0–15.
+Outside the supported SI-prefix range, shorthand formatting uses scientific notation.
+Exa shorthand uses `exa` (for example `1exa25V`) to avoid confusing it with `1E25V`,
+which is scientific notation. Unit symbols are case-sensitive and the longest
+configured matching unit wins. Use semicolons between math function arguments,
+for example `max(1+2;4)`, to avoid ambiguity with decimal commas.
+
+Linear `DerivedUnit` factors represent base units per derived unit:
+`ToBase(value) = value * BaseConversionFactor`. For example, one inch is 0.0254
+meters. This corrects the previous reversed `ToBase`/`FromBase` implementation;
+applications that compensated for that bug should remove the compensation.
+Alternate-unit parsing also applies custom conversion functions, including
+temperature offsets, after the numeric prefix/exponent has been evaluated.
