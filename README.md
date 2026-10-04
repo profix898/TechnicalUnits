@@ -32,42 +32,42 @@ The library is organized into the following layers:
 
 Defines the unit system:
 
-| Type           | Description                                                                                                                                                                                      |
-|----------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `Dimension`    | Represents SI base dimensions (time, length, mass, current, temperature, amount of substance, luminous intensity, angle) as a set of exponents. Supports dimensional arithmetic (`*`, `/`, `^`). |
-| `Unit`         | A named unit with a symbol and `Dimension` (e.g., `Volt`, `Hertz`). Supports operator overloads to combine dimensions.                                                                           |
-| `DerivedUnit`  | A unit derived from a base `Unit` via a linear conversion factor or arbitrary from-base/to-base functions (e.g., temperature offsets).                                                           |
-| `UnitsLocator` | Central registry of all known `Unit` instances with lookup by name or symbol.                                                                                                                    |
+| Type | Description |
+|---|---|
+| `Dimension` | Represents SI base dimensions (time, length, mass, current, temperature, amount of substance, luminous intensity, angle) as a set of exponents. Supports dimensional arithmetic (`*`, `/`, `^`). |
+| `Unit` | A named unit with a symbol and `Dimension` (e.g., `Volt`, `Hertz`). Supports operator overloads to combine dimensions. |
+| `DerivedUnit` | A unit derived from a base `Unit` via a linear conversion factor or arbitrary from-base/to-base functions (e.g., temperature offsets). |
+| `UnitsLocator` | Central registry of all known `Unit` instances with lookup by name or symbol. |
 
 **Built-in units:**
 
 `SIUnits` provides the seven SI base units and all named SI derived units:
 
-| Category       | Units                                                                                                                                                                                                                       |
-|----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **SI Base**    | `Second`, `Meter`, `Kilogram`, `Ampere`, `Kelvin`, `Mol`, `Candela`                                                                                                                                                         |
+| Category | Units |
+|---|---|
+| **SI Base** | `Second`, `Meter`, `Kilogram`, `Ampere`, `Kelvin`, `Mol`, `Candela` |
 | **SI Derived** | `Radian`, `Degree`, `Steradian`, `Hertz`, `Newton`, `Pascal`, `Joule`, `Watt`, `Coulomb`, `Volt`, `Farad`, `Ohm`, `Siemens`, `Weber`, `Tesla`, `Henry`, `Lumen`, `Lux`, `Becquerel`, `Gray`, `Sievert`, `CatalyticActivity` |
-| **Compound**   | `Area`, `Volume`, `Speed`, `Acceleration`, `VolumetricFlow`, `AngularVelocity`                                                                                                                                              |
+| **Compound** | `Area`, `Volume`, `Speed`, `Acceleration`, `VolumetricFlow`, `AngularVelocity` |
 
 `Units` provides commonly used derived and non-SI units organized by category:
 
-| Category             | Units                                                                                                                     |
-|----------------------|---------------------------------------------------------------------------------------------------------------------------|
-| **Length**           | `Millimeter`, `Centimeter`, `Kilometer`, `Micrometer`, `Nanometer`, `Inch`, `Feet`, `Yard`, `Mile`, `NauticalMile`, `Mil` |
-| **Mass**             | `Milligram`, `Gram`, `Ounce`, `Pound`, `MetricTon`, `ShortTon`, `LongTon`                                                 |
-| **Temperature**      | `Celsius`, `Fahrenheit` (with non-linear conversion functions)                                                            |
-| **Time**             | `Minute`, `Hour`, `Day`, `Week`                                                                                           |
-| **Force**            | `KiloNewton`, `Dyne`                                                                                                      |
-| **Pressure**         | `KiloPascal`, `Bar`, `Millibar`, `Atmosphere`, `Torr`, `PSI`                                                              |
-| **Energy**           | `Calorie`, `Kilocalorie`, `KilowattHour`, `Electronvolt`, `BTU`                                                           |
-| **Speed**            | `Knot`, `Mach`                                                                                                            |
-| **Volumetric**       | `Liter`, `Pint`, `Quart`, `Gallon`                                                                                        |
-| **Flow**             | `LiterPerMinute`                                                                                                          |
-| **Angular Velocity** | `RevolutionsPerMinute`                                                                                                    |
-| **Electrical**       | `ElectricField`, `CurrentDensity`                                                                                         |
-| **Magnetic**         | `MagneticField`, `MagneticMoment`, `MagneticGradient`                                                                     |
-| **Chemical**         | `MassDensity`, `MassConcentration`, `MolarConcentration`                                                                  |
-| **Physical**         | `DynamicViscosity`, `MomentOfForce`, `SurfaceTension`, `GyromagneticRatio`, `EnergyDensity`                               |
+| Category | Units |
+|---|---|
+| **Length** | `Millimeter`, `Centimeter`, `Kilometer`, `Micrometer`, `Nanometer`, `Inch`, `Feet`, `Yard`, `Mile`, `NauticalMile`, `Mil` |
+| **Mass** | `Milligram`, `Gram`, `Ounce`, `Pound`, `MetricTon`, `ShortTon`, `LongTon` |
+| **Temperature** | `Celsius`, `Fahrenheit` (with non-linear conversion functions) |
+| **Time** | `Minute`, `Hour`, `Day`, `Week` |
+| **Force** | `KiloNewton`, `Dyne` |
+| **Pressure** | `KiloPascal`, `Bar`, `Millibar`, `Atmosphere`, `Torr`, `PSI` |
+| **Energy** | `Calorie`, `Kilocalorie`, `KilowattHour`, `Electronvolt`, `BTU` |
+| **Speed** | `Knot`, `Mach` |
+| **Volumetric** | `Liter`, `Pint`, `Quart`, `Gallon` |
+| **Flow** | `LiterPerMinute` |
+| **Angular Velocity** | `RevolutionsPerMinute` |
+| **Electrical** | `ElectricField`, `CurrentDensity` |
+| **Magnetic** | `MagneticField`, `MagneticMoment`, `MagneticGradient` |
+| **Chemical** | `MassDensity`, `MassConcentration`, `MolarConcentration` |
+| **Physical** | `DynamicViscosity`, `MomentOfForce`, `SurfaceTension`, `GyromagneticRatio`, `EnergyDensity` |
 
 Units can be combined using operators to create new dimensions:
 
@@ -80,48 +80,48 @@ var newton = SIUnits.Kilogram * SIUnits.Meter / (SIUnits.Second * SIUnits.Second
 
 ### 2. Formatting + Parsing (`TechnicalUnits.Formatting`)
 
-| Class                          | Description                                                                                                                                                          |
-|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `Formatter`                    | Formats `double` values with SI prefixes, unit symbols, and configurable padding/separators. Uses multiples-of-three exponents (k, M, G, …, m, µ, n, …).             |
-| `Parser`                       | Parses strings (e.g., `"1.5 kHz"`, `"3u3"`) back to numeric values using a shared quantity scanner; strict validation and best-effort UI parsing are both available. |
-| `FormattingOptions`            | Controls output style, precision, separators, padding, and more.                                                                                                     |
-| `UnitOptions`                  | Specifies the base `Unit` and optional `AlternateUnits` (as `DerivedUnit`) for parsing.                                                                              |
-| `SIStyles`                     | Enum controlling SI prefix rendering (Unicode, ASCII, English names, or plain float).                                                                                |
-| `TechnicalUnitsFormatProvider` | Custom `IFormatProvider` and `ICustomFormatter` enabling `:SI` format specifiers in interpolated strings.                                                            |
-| `FormattableStringExtensions`  | Extension methods (`SI()`) for formatting `FormattableString` with SI notation.                                                                                      |
+| Class | Description |
+|---|---|
+| `Formatter` | Formats `double` values with SI prefixes, unit symbols, and configurable padding/separators. Uses multiples-of-three exponents (k, M, G, …, m, µ, n, …). |
+| `Parser` | Parses strings (e.g., `"1.5 kHz"`, `"3u3"`) back to numeric values with strict validation for data import and best-effort recovery for interactive input. |
+| `FormattingOptions` | Controls output style, precision, separators, padding, and more. |
+| `UnitOptions` | Specifies the base `Unit` and optional `AlternateUnits` (as `DerivedUnit`) for parsing. |
+| `SIStyles` | Enum controlling SI prefix rendering (Unicode, ASCII, English names, or plain float). |
+| `TechnicalUnitsFormatProvider` | Custom `IFormatProvider` and `ICustomFormatter` enabling `:SI` format specifiers in interpolated strings. |
+| `FormattableStringExtensions` | Extension methods (`SI()`) for formatting `FormattableString` with SI notation. |
 
 **Formatting styles (`SIStyles`):**
 
-| Style              | Description                        | Example output                 |
-|--------------------|------------------------------------|--------------------------------|
-| `SIStyleSI`        | Unicode SI prefix symbols          | `3.30 mV` (uses `µ` for micro) |
-| `SIStyleSIAz`      | ASCII-safe SI prefix symbols       | `3.30 mV` (uses `u` for micro) |
-| `SIStyleSINamesEN` | English SI prefix names            | `3.30 milliV`                  |
-| `SIStyleFloat`     | Plain floating-point, no SI prefix | `0.0033 V`                     |
+| Style | Description | Example output |
+|---|---|---|
+| `SIStyleSI` | Unicode SI prefix symbols | `3.30 mV` (uses `µ` for micro) |
+| `SIStyleSIAz` | ASCII-safe SI prefix symbols | `3.30 mV` (uses `u` for micro) |
+| `SIStyleSINamesEN` | English SI prefix names | `3.30 milliV` |
+| `SIStyleFloat` | Plain floating-point, no SI prefix | `0.0033 V` |
 
 ### 3. Extension Methods (`TechnicalUnits.Extensions`)
 
-| Class         | Description                                                                                  |
-|---------------|----------------------------------------------------------------------------------------------|
+| Class | Description |
+|---|---|
 | `UnitUtility` | Extension methods on `Unit` for convenient `Format`, `Parse`, and `FormatSimple` operations. |
 
 `FormatSimple` is a lightweight formatting path with fewer options - useful when you just need quick SI-prefixed output.
 
 ### 4. Math Expression Evaluation (`TechnicalUnits.Math`)
 
-| Class            | Description                                                                                                                                                                         |
-|------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `MathEvaluator`  | Evaluates infix math expressions containing SI-prefixed numbers, unit symbols, built-in functions, named constants, and unit conversion brackets. Uses the Shunting-Yard algorithm. |
-| `ExpressionBase` | Abstract base class for expression nodes (`NumberExpression`, `OperatorExpression`, `FunctionExpression`, `ConvertExpression`).                                                     |
+| Class | Description |
+|---|---|
+| `MathEvaluator` | Evaluates infix math expressions containing SI-prefixed numbers, unit symbols, built-in functions, named constants, and unit conversion brackets. Uses the Shunting-Yard algorithm. |
+| `ExpressionBase` | Abstract base class for expression nodes (`NumberExpression`, `OperatorExpression`, `FunctionExpression`, `ConvertExpression`). |
 
 ### 5. UI Control Infrastructure
 
-| Type                              | Description                                                                                                                                   |
-|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| `ITechnicalUnitsControl`          | Interface for a control with `Value`, `Text`, `UnitOptions`, `FormattingOptions`, `EnableMath`, min/max, increment, and read-only properties. |
-| `ITechnicalUnitsControlImpl`      | Extended interface adding `SetValue` and `UpdateText` for control implementations.                                                            |
-| `TechnicalUnitsControlExtensions` | Extension methods for `ConvertValueToText`, `ConvertTextToValue`, `ValidateLimits`.                                                           |
-| `TechnicalUnitsControlMixin`      | Reusable logic for increment/decrement with keyboard modifiers (None, Shift, Alt, Shift+Alt).                                                 |
+| Type | Description |
+|---|---|
+| `ITechnicalUnitsControl` | Interface for a control with `Value`, `Text`, `UnitOptions`, `FormattingOptions`, `EnableMath`, min/max, increment, and read-only properties. |
+| `ITechnicalUnitsControlImpl` | Extended interface adding `SetValue` and `UpdateText` for control implementations. |
+| `TechnicalUnitsControlExtensions` | Extension methods for `ConvertValueToText`, `ConvertTextToValue`, `ValidateLimits`. |
+| `TechnicalUnitsControlMixin` | Reusable logic for increment/decrement with keyboard modifiers (None, Shift, Alt, Shift+Alt). |
 
 ## Quickstart
 
@@ -148,6 +148,9 @@ string text2 = SIUnits.Hertz.Format(1500000);    // "1.5 MHz"
 string text3 = SIUnits.Meter.Format(1.23e3, precision: 2);  // "1.23 km"
 ```
 
+Formatting rounds to the configured significant and fractional precision. Formatting a value and parsing it
+back therefore preserves its displayed precision, not necessarily every bit of the original `double`.
+
 ### Lightweight Formatting (`FormatSimple`)
 
 A simpler API with fewer options - useful when you just need quick SI-prefixed output:
@@ -162,6 +165,9 @@ string text2 = SIUnits.Tesla.FormatSimple(0.010, precision: 1);  // "10.0 mT"
 
 `FormatSimple` shortens trailing zeros to at least one decimal digit when precision is positive. Use `precision: 0` for
 no fractional digits, or `shortenTrailingZeros: false` to retain the requested number.
+
+Outside the supported SI-prefix range, shorthand formatting uses scientific notation. Exa shorthand uses
+`exa` (for example `1exa25V`) to distinguish it from scientific notation such as `1E25V`.
 
 ### String Interpolation with SI Notation
 
@@ -211,6 +217,10 @@ string text = SI($"Voltage = {0.0033:SI}", provider);  // "Voltage = 3.3 mV"
 
 ### Parsing
 
+The `Unit.Parse` extension methods return values in the configured base unit. They use best-effort parsing,
+which can recover usable values from incomplete or malformed input. Use `Parser.TryParse` or
+`Parser.ParseStrict` when the entire input must be valid.
+
 ```csharp
 using TechnicalUnits.Extensions;
 using TechnicalUnits.UnitDefinition;
@@ -218,6 +228,34 @@ using TechnicalUnits.UnitDefinition;
 double value = SIUnits.Hertz.Parse("1.5 kHz");   // 1500.0
 double value2 = SIUnits.Volt.Parse("3u3");        // 0.0000033 (SI prefix as decimal separator)
 ```
+
+### Strict Parsing
+
+Use `TryParse` for validation or data import, and `ParseStrict` when you need details about invalid input:
+
+```csharp
+using TechnicalUnits.Formatting;
+using TechnicalUnits.UnitDefinition;
+
+bool valid = Parser.TryParse("1.5 kHz", SIUnits.Hertz, out double frequency);
+// valid == true, frequency == 1500
+
+ParseResult result = Parser.ParseStrict("1.5 kHz extra", SIUnits.Hertz);
+// result.Success == false; result.UnconsumedText == "extra"
+// result.ErrorPosition gives the zero-based position of the invalid suffix
+```
+
+Strict parsing rejects empty input, malformed numbers, incomplete exponents, unknown units, numeric overflow,
+and trailing text. `TryParse` returns `false` and sets the output value to zero on failure. `ParseStrict`
+also provides `ErrorMessage`, `ErrorPosition`, `CharactersConsumed`, and `UnconsumedText`.
+
+Decimal points and commas are accepted, but thousands grouping is not. A unit or SI prefix can replace the
+decimal separator (`1V5`, `1k5`). Unit symbols are case-sensitive, and the longest configured matching unit
+wins. Explicit NaN and infinity literals are accepted; check for finite values separately if your application
+requires them.
+
+For interactive input, `Parser.ParseString` accepts an optional warnings list describing recovery from
+invalid text. Both `Unit.Parse` and the UI controls use this best-effort behavior.
 
 ### Parsing with Alternate Units
 
@@ -251,6 +289,11 @@ var celsius = new DerivedUnit(
 double kelvin = celsius.ToBase(100.0);   // 373.15
 double degC = celsius.FromBase(373.15);  // 100.0
 ```
+
+Linear conversion factors express base units per derived unit:
+`ToBase(value) = value * BaseConversionFactor` and `FromBase(value) = value / BaseConversionFactor`.
+For example, one inch is 0.0254 meters. Alternate-unit parsing applies these factors or custom conversion
+functions after evaluating the numeric prefix or exponent, including temperature offsets.
 
 ### Looking Up Units by Name or Symbol
 
@@ -296,29 +339,29 @@ UI controls.
 
 ### Built-in Constants
 
-| Constant | Value                 | Description                     |
-|----------|-----------------------|---------------------------------|
-| `pi`     | 3.14159…              | Pi                              |
-| `e`      | 2.71828…              | Euler's number                  |
-| `sqrt2`  | 1.41421…              | Square root of 2                |
-| `c`      | 299 792 458           | Speed of light (m/s)            |
-| `g`      | 9.80665               | Standard gravity (m/s²)         |
-| `h`      | 6.626 070 15 × 10⁻³⁴  | Planck's constant (J·s)         |
-| `hbar`   | 1.054 571 817 × 10⁻³⁴ | Reduced Planck's constant (J·s) |
-| `kB`     | 1.380 649 × 10⁻²³     | Boltzmann constant (J/K)        |
-| `NA`     | 6.022 140 76 × 10²³   | Avogadro's number               |
-| `Gc`     | 6.674 30 × 10⁻¹¹      | Gravitational constant          |
-| `qe`     | 1.602 176 634 × 10⁻¹⁹ | Elementary charge (C)           |
-| `me`     | 9.109 383 70 × 10⁻³¹  | Electron mass (kg)              |
-| `mp`     | 1.672 621 92 × 10⁻²⁷  | Proton mass (kg)                |
-| `mn`     | 1.674 927 50 × 10⁻²⁷  | Neutron mass (kg)               |
-| `mu0`    | 1.256 637 06 × 10⁻⁶   | Vacuum permeability             |
-| `eps0`   | 8.854 187 81 × 10⁻¹²  | Vacuum permittivity (F/m)       |
-| `R`      | 8.314 462 618         | Gas constant (J/(mol·K))        |
-| `Ry`     | 2.179 872 36 × 10⁻¹⁸  | Rydberg constant (J)            |
-| `F`      | 96 485.332 12         | Faraday constant (C/mol)        |
-| `Vm`     | 22.413 962            | Molar volume at STP (L/mol)     |
-| `atm`    | 101 325               | Standard atmosphere (Pa)        |
+| Constant | Value | Description |
+|---|---|---|
+| `pi` | 3.14159… | Pi |
+| `e` | 2.71828… | Euler's number |
+| `sqrt2` | 1.41421… | Square root of 2 |
+| `c` | 299 792 458 | Speed of light (m/s) |
+| `g` | 9.80665 | Standard gravity (m/s²) |
+| `h` | 6.626 070 15 × 10⁻³⁴ | Planck's constant (J·s) |
+| `hbar` | 1.054 571 817 × 10⁻³⁴ | Reduced Planck's constant (J·s) |
+| `kB` | 1.380 649 × 10⁻²³ | Boltzmann constant (J/K) |
+| `NA` | 6.022 140 76 × 10²³ | Avogadro's number |
+| `Gc` | 6.674 30 × 10⁻¹¹ | Gravitational constant |
+| `qe` | 1.602 176 634 × 10⁻¹⁹ | Elementary charge (C) |
+| `me` | 9.109 383 70 × 10⁻³¹ | Electron mass (kg) |
+| `mp` | 1.672 621 92 × 10⁻²⁷ | Proton mass (kg) |
+| `mn` | 1.674 927 50 × 10⁻²⁷ | Neutron mass (kg) |
+| `mu0` | 1.256 637 06 × 10⁻⁶ | Vacuum permeability |
+| `eps0` | 8.854 187 81 × 10⁻¹² | Vacuum permittivity (F/m) |
+| `R` | 8.314 462 618 | Gas constant (J/(mol·K)) |
+| `Ry` | 2.179 872 36 × 10⁻¹⁸ | Rydberg constant (J) |
+| `F` | 96 485.332 12 | Faraday constant (C/mol) |
+| `Vm` | 22.413 962 | Molar volume at STP (L/mol) |
+| `atm` | 101 325 | Standard atmosphere (Pa) |
 
 Constants are stored in `MathEvaluator.Constants` and can be added or removed at runtime.
 
@@ -329,7 +372,11 @@ Constants are stored in `MathEvaluator.Constants` and can be added or removed at
 
 **Two-argument:** `max`, `min`, `pow`
 
+Use semicolons between function arguments, for example `max(1+2;4)`, to avoid ambiguity with decimal commas.
 Custom functions can be registered via `MathEvaluator.RegisterFunction`.
+
+When sharing a standalone `MathEvaluator` between threads, synchronize access to evaluation, constants,
+and function registration.
 
 ## UI Controls
 
@@ -353,128 +400,81 @@ dotnet add package TechnicalUnits.WinForms
 
 Provides:
 
-| Type                         | Description                                                                                                       |
-|------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `TechnicalUnitsUpDown`       | A WinForms `UpDownBase` control with engineering notation support. Also implements `IDataGridViewEditingControl`. |
-| `TechnicalUnitsUpDownColumn` | A `DataGridView` column that hosts `TechnicalUnitsUpDown` cells.                                                  |
-| `TechnicalUnitsUpDownCell`   | A `DataGridView` cell for inline editing with `TechnicalUnitsUpDown`.                                             |
+| Type | Description |
+|---|---|
+| `TechnicalUnitsUpDown` | A WinForms `UpDownBase` control with engineering notation support. Also implements `IDataGridViewEditingControl`. |
+| `TechnicalUnitsUpDownColumn` | A `DataGridView` column that hosts `TechnicalUnitsUpDown` cells. |
+| `TechnicalUnitsUpDownCell` | A `DataGridView` cell for inline editing with `TechnicalUnitsUpDown`. |
+
+### Input and Validation
+
+Controls accept best-effort numeric input and report validation errors. With `EnableMath = true`, they also
+recover usable numeric literals within math expressions. If an expression cannot be evaluated, the current
+value remains unchanged. Each control has its own evaluator; access controls from their UI thread.
 
 ### Increment/Decrement Behavior
 
 The `TechnicalUnitsControlMixin` provides smart up/down behavior based on keyboard modifiers:
 
-| Modifier  | Up Action                                                       | Down Action                                                     |
-|-----------|-----------------------------------------------------------------|-----------------------------------------------------------------|
-| None      | `value += Increment`                                            | `value -= Increment`                                            |
-| Shift     | `value *= IncrementMult`                                        | `value /= IncrementMult`                                        |
-| Alt       | Increment at the position before the relative decimal separator | Decrement at the position before the relative decimal separator |
-| Shift+Alt | Increment at the highest significant digit                      | Decrement at the highest significant digit                      |
+| Modifier | Up Action | Down Action |
+|---|---|---|
+| None | `value += Increment` | `value -= Increment` |
+| Shift | `value *= IncrementMult` | `value /= IncrementMult` |
+| Alt | Increment at the position before the relative decimal separator | Decrement at the position before the relative decimal separator |
+| Shift+Alt | Increment at the highest significant digit | Decrement at the highest significant digit |
 
 ## Configuration
 
 ### `FormattingOptions`
 
-| Property                         | Default            | Description                                                                    |
-|----------------------------------|--------------------|--------------------------------------------------------------------------------|
-| `SIStyle`                        | `SIStyleSI`        | SI prefix style (Unicode, ASCII, English names, or plain float).               |
-| `FractionalPrecision`            | `3`                | Maximum fractional digits after SI scaling (0–15); trailing zeros are trimmed. |
-| `SignificantDigits`              | `6`                | Maximum significant digits for rounding, clamped to 1–15.                      |
-| `PrefixOrUnitAsDecimalSeparator` | `false`            | Enable `1k5` syntax (SI prefix used as decimal separator).                     |
-| `ForceSign`                      | `false`            | Always show `+` for positive values.                                           |
-| `ForceDecimalSeparator`          | `false`            | Show decimal separator even when no fractional digits follow.                  |
-| `NumberFormat`                   | Current UI culture | Culture-specific decimal/group separators (`NumberFormatInfo`).                |
-| `SISeparator`                    | `" "`              | Characters inserted before the SI prefix.                                      |
-| `UnitSeparator`                  | `""`               | Characters inserted before the unit symbol.                                    |
+| Property | Default | Description |
+|---|---|---|
+| `SIStyle` | `SIStyleSI` | SI prefix style (Unicode, ASCII, English names, or plain float). |
+| `FractionalPrecision` | `3` | Maximum fractional digits after SI scaling (0–15); trailing zeros are trimmed. |
+| `SignificantDigits` | `6` | Maximum significant digits for rounding, clamped to 1–15. |
+| `PrefixOrUnitAsDecimalSeparator` | `false` | Enable `1k5` syntax (SI prefix used as decimal separator). |
+| `ForceSign` | `false` | Always show `+` for positive values. |
+| `ForceDecimalSeparator` | `false` | Show decimal separator even when no fractional digits follow. |
+| `NumberFormat` | Current UI culture | Culture-specific decimal/group separators (`NumberFormatInfo`). |
+| `SISeparator` | `" "` | Characters inserted before the SI prefix. |
+| `UnitSeparator` | `""` | Characters inserted before the unit symbol. |
 
 > **Note:** `FormattingOptions.Default` is a shared singleton instance. Use `.Clone()` if you need to modify options
 > without side effects.
 
 ### `UnitOptions`
 
-| Property         | Description                                                                                      |
-|------------------|--------------------------------------------------------------------------------------------------|
-| `Unit`           | The base `Unit` for formatting and parsing.                                                      |
-| `AlternateUnits` | A list of `DerivedUnit` instances accepted during parsing (e.g., `cm`, `in` for a `Meter` base). |
+| Property | Description |
+|---|---|
+| `Unit` | The base `Unit` for formatting and parsing. |
+| `AlternateUnits` | An `AlternateUnitCollection` of `DerivedUnit` instances accepted during parsing (e.g., `cm`, `in` for a `Meter` base). |
 
 `UnitOptions` supports implicit conversion from `Unit`, so you can pass a `Unit` directly where a `UnitOptions` is
 expected.
 
-## License
+Add or remove alternate units through the collection API, including `Add`, `AddRange`, `Insert`, indexed
+replacement, `Remove`, and `Clear`. The collection updates parsing lookups when its contents change.
+Do not modify unit or formatting options concurrently with parsing.
 
-TechnicalUnits is licensed under the terms of the MIT license (<http://opensource.org/licenses/MIT>, see LICENSE.txt).
+## Building from Source
 
-## Testing and numeric conventions
-
-Run the executable xUnit test project with:
+The projects target .NET 10. Build the solution or create NuGet packages with:
 
 ```sh
-dotnet run --project Tests/TechnicalUnits.Tests -p:GeneratePackageOnBuild=false
+dotnet build TechnicalUnits.slnx -c Release
+dotnet pack TechnicalUnits.slnx -c Release
 ```
 
-Formatting is intended for display and rounds according to `SignificantDigits` and
-`FractionalPrecision`; roundtrips therefore preserve the displayed precision, not
-necessarily every bit of the original double. Fractional precision supports 0–15.
-Outside the supported SI-prefix range, shorthand formatting uses scientific notation.
-Exa shorthand uses `exa` (for example `1exa25V`) to avoid confusing it with `1E25V`,
-which is scientific notation. Unit symbols are case-sensitive and the longest
-configured matching unit wins. Use semicolons between math function arguments,
-for example `max(1+2;4)`, to avoid ambiguity with decimal commas.
-
-Linear `DerivedUnit` factors represent base units per derived unit:
-`ToBase(value) = value * BaseConversionFactor`. For example, one inch is 0.0254
-meters. This corrects the previous reversed `ToBase`/`FromBase` implementation;
-applications that compensated for that bug should remove the compensation.
-Alternate-unit parsing also applies custom conversion functions, including
-temperature offsets, after the numeric prefix/exponent has been evaluated.
-
-### Strict parsing and compatibility
-
-Use strict parsing for validation or data import:
-
-```csharp
-bool valid = Parser.TryParse("1.5 kHz", SIUnits.Hertz, out double frequency);
-// valid == true, frequency == 1500
-
-ParseResult result = Parser.ParseStrict("1.5 kHz extra", SIUnits.Hertz);
-// Success == false; UnconsumedText == "extra"; ErrorPosition locates the suffix
-```
-
-`ParseStrict` rejects empty input, malformed numbers, incomplete exponents, unknown
-units, and trailing text. It reports a zero-based error position and the original
-unconsumed substring; `TryParse` returns zero on failure. Explicit NaN and infinity
-literals are supported; numeric overflow is an error. Decimal points and commas
-are accepted, but thousands grouping is not. A unit or SI prefix can replace the
-decimal separator (`1V5`, `1k5`); unit matching is case-sensitive.
-
-Text and math-expression literals use the same scanner, including compound unit
-symbols. `ParseString` is the supported best-effort API for user input: it first
-uses the shared scanner, then recovers usable values from incomplete or malformed
-text and reports warnings. Both UI controls use this behavior, including recovery
-within numeric literals in math expressions. Expression operators and grouping
-remain meaningful; an expression that cannot be evaluated leaves the current UI
-value unchanged. Use `ParseStrict` or `TryParse` for validation in code.
-Configured options must not be mutated concurrently with parsing.
-
-`AlternateUnits` is now an `AlternateUnitCollection`, replacing the previous
-`List<DerivedUnit>` property type. Add, Insert, index replacement, Remove, Clear,
-and AddRange invalidate cached lookups. Recompile consumers, and replace explicit
-List assignments or casts with the collection API or `IList<DerivedUnit>`.
-
-Each control has its own math evaluator, held by a weak reference table and
-synchronized during evaluation. This protects evaluator caches, but does not make
-UI controls safe to access from non-UI threads. Standalone `MathEvaluator` instances
-remain caller-synchronized, including changes to constants and registered functions.
-
-### Local validation and packaging
+Run the test projects with:
 
 ```sh
 dotnet run --project Tests/TechnicalUnits.Tests
 dotnet run --project Tests/TechnicalUnits.Avalonia.Tests
 dotnet run --project Tests/TechnicalUnits.WinForms.Tests
-dotnet build TechnicalUnits.slnx -c Release
-dotnet pack TechnicalUnits.slnx -c Release
 ```
 
-Avalonia tests use a headless platform; WinForms tests require Windows and run on
-STA threads. Ordinary builds no longer create NuGet packages; run `dotnet pack`
-explicitly. These are local commands; no CI configuration is included.
+Avalonia tests run headlessly. WinForms projects and tests require Windows.
+
+## License
+
+TechnicalUnits is licensed under the terms of the MIT license (<http://opensource.org/licenses/MIT>, see LICENSE.txt).
