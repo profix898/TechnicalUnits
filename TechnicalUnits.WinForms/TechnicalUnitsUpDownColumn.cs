@@ -1,12 +1,14 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Windows.Forms;
 using TechnicalUnits.Formatting;
 
 namespace TechnicalUnits.WinForms;
 
+/// <summary>Provides a column of technical-units cells with shared configuration.</summary>
 public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsControl
 {
+    /// <summary>Provides a column of technical-units cells with shared configuration.</summary>
     public TechnicalUnitsUpDownColumn()
         : base(new TechnicalUnitsUpDownCell())
     {
@@ -14,12 +16,13 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
 
     #region Overrides of DataGridViewColumn
 
-    public override DataGridViewCell CellTemplate
+    /// <inheritdoc />
+    public override DataGridViewCell? CellTemplate
     {
         get => base.CellTemplate;
         set
         {
-            if (value is not TechnicalUnitsUpDownCell)
+            if (value != null && value is not TechnicalUnitsUpDownCell)
                 throw new InvalidCastException("Value provided for CellTemplate must be of type TechnicalUnitsUpDownCell.");
 
             base.CellTemplate = value;
@@ -30,6 +33,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
 
     #region Options
 
+    /// <summary>Specifies the formatting options and culture info for parsing and displaying values.</summary>
     [Browsable(true)]
     [Category("EngineeringNotation")]
     [Description("Specifies the formatting options and culture info for parsing and displaying values.")]
@@ -53,6 +57,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <summary>Specifies the unit options for parsing and displaying values.</summary>
     [Browsable(true)]
     [Category("EngineeringNotation")]
     [Description("Specifies the unit options for parsing and displaying values.")]
@@ -76,6 +81,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <summary>Indicates whether math expressions are enabled.</summary>
     [Category("MathEvaluation")]
     [Description("Indicates whether math expressions are enabled.")]
     [DefaultValue(false)]
@@ -103,8 +109,9 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
 
     #region MinMax
 
+    /// <summary>Minimum value accepted by the editor.</summary>
     [Category("EngineeringNotation")]
-    [Description("Specifies the minimum allowed value (set 'EnableLimits' option to enforce).")]
+    [Description("Minimum value accepted by the editor.")]
     [DefaultValue(Double.MinValue)]
     public double Minimum
     {
@@ -125,8 +132,9 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <summary>Maximum value accepted by the editor.</summary>
     [Category("EngineeringNotation")]
-    [Description("Specifies the minimum allowed value (set 'EnableLimits' option to enforce).")]
+    [Description("Maximum value accepted by the editor.")]
     [DefaultValue(Double.MaxValue)]
     public double Maximum
     {
@@ -147,6 +155,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <summary>Indicates whether to clip the value to the min/max bounds.</summary>
     [Category("EngineeringNotation")]
     [Description("Indicates whether to clip the value to the min/max bounds.")]
     [DefaultValue(true)]
@@ -173,6 +182,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
 
     #region UpDown
 
+    /// <summary>Specifies the increment value for up/down operations. Determines the amount by which the value is increased/decreased when the up/down button is pressed.</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the increment value for up/down operations. Determines the amount by which the value is increased/decreased when the up/down button is pressed.")]
     [DefaultValue(1.0)]
@@ -195,6 +205,8 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <summary>Specifies the multiplicative increment for value on up/down. Determines the amount by which the value is multiplied/divided when the up/down button is pressed (while the
+    /// Shift key is pressed).</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the multiplicative increment for value on up/down. Determines the amount by which the value is multiplied/divided when the up/down button is pressed (while the Shift key is pressed).")]
     [DefaultValue(10.0)]
@@ -217,6 +229,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <summary>Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.</summary>
     [Category("EngineeringNotation")]
     [Description("Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.")]
     [DefaultValue(1.0)]
@@ -239,6 +252,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <summary>Specifies the (current) numeric value of the control.</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the (current) numeric value of the control.")]
     [DefaultValue(1.0)]
@@ -261,6 +275,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
         }
     }
 
+    /// <inheritdoc cref="ITechnicalUnitsControl.Text" />
     [ReadOnly(true)]
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -279,7 +294,7 @@ public class TechnicalUnitsUpDownColumn : DataGridViewColumn, ITechnicalUnitsCon
 
     #region Private
 
-    private TechnicalUnitsUpDownCell TechnicalUnitsUpDownCellTemplate => (TechnicalUnitsUpDownCell) CellTemplate;
+    private TechnicalUnitsUpDownCell? TechnicalUnitsUpDownCellTemplate => CellTemplate as TechnicalUnitsUpDownCell;
 
     private void SetTechnicalUnitsCellOption(Action<TechnicalUnitsUpDownCell> action)
     {

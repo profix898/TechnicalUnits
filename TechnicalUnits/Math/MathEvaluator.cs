@@ -43,7 +43,7 @@ public sealed class MathEvaluator
     /// Includes mathematical constants (pi, e) and physical constants (c, h, kB, �).
     /// Entries can be added or removed at runtime.
     /// </summary>
-    public Dictionary<string, double> Constants { get; } = new Dictionary<string, double>()
+    public Dictionary<string, double> Constants { get; } = new Dictionary<string, double>
     {
         // Math constants
         { "pi", System.Math.PI }, { "e", System.Math.E }, { "sqrt2", System.Math.Sqrt(2) },
@@ -353,8 +353,10 @@ public sealed class MathEvaluator
         var lastType = state.lastType;
 
         var isNumber = NumberExpression.IsNumber(state.currentChar);
-        var isNegative = NumberExpression.IsNegativeSign(state.currentChar) && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol || lastType == TokenType.Comma);
-        var isPositive = NumberExpression.IsPositiveSign(state.currentChar) && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol || lastType == TokenType.Comma);
+        var isNegative = NumberExpression.IsNegativeSign(state.currentChar)
+                         && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol || lastType == TokenType.Comma);
+        var isPositive = NumberExpression.IsPositiveSign(state.currentChar)
+                         && (lastChar == '\0' || lastChar == '(' || lastType == TokenType.OperatorSymbol || lastType == TokenType.Comma);
 
         if (!isNumber && !isNegative && !isPositive)
             return false;
@@ -366,6 +368,7 @@ public sealed class MathEvaluator
         state.expressionQueue.Enqueue(expression);
 
         state.lastType = TokenType.Number;
+        
         return true;
     }
 
@@ -404,6 +407,7 @@ public sealed class MathEvaluator
         {
             if (str.Length != 1)
                 return 1;
+            
             return str[0] switch
             {
                 '*' or '/' => 2,
@@ -428,6 +432,7 @@ public sealed class MathEvaluator
         state.nestedGroupDepth++;
 
         state.lastType = TokenType.GroupOpen;
+        
         return true;
     }
 
@@ -467,6 +472,7 @@ public sealed class MathEvaluator
             throw new MathEvaluatorException("Unbalanced parentheses.");
 
         state.lastType = TokenType.GroupClose;
+        
         return true;
     }
 
@@ -486,6 +492,7 @@ public sealed class MathEvaluator
             state.expressionQueue.Enqueue(GetExpressionFromSymbol(state.symbolStack.Pop()));
 
         state.lastType = TokenType.Comma;
+        
         return true;
     }
 
@@ -513,6 +520,7 @@ public sealed class MathEvaluator
             state.expressionQueue.Enqueue(GetExpressionFromSymbol(state.buffer.ToString()));
 
             state.lastType = TokenType.Conversion;
+            
             return true;
         }
 

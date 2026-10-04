@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
@@ -21,7 +22,7 @@ namespace TechnicalUnits.WinForms;
 /// <see cref="UpDownBase" /> control by providing support for engineering notation and unit
 /// formatting. It also integrates with <see cref="IDataGridViewEditingControl" /> to enable
 /// editing within a <see cref="DataGridView" />.
-/// 
+///
 /// This control is designed to be used in scenarios where precise numeric input and display
 /// are required, such as engineering, scientific, or technical applications. It provides
 /// features like customizable formatting options, unit handling, and value constraints.
@@ -41,11 +42,13 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     private double _value;
 
+    /// <summary>Creates a numeric editor with SI formatting, parsing, and optional math evaluation.</summary>
     public TechnicalUnitsUpDown()
         : this(null)
     {
     }
 
+    /// <summary>Creates an editor and optionally registers it with a component container.</summary>
     public TechnicalUnitsUpDown(IContainer? container)
     {
         _mixin = new TechnicalUnitsControlMixin(this);
@@ -57,7 +60,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         IncrementMult = 10.0;
         Value = 1000;
 
-        _upDownTextbox = Controls[1] as TextBox;
+        _upDownTextbox = Controls[1] as TextBox ?? throw new InvalidOperationException("The up-down editor has no text box.");
         _textBoxGraphics = _upDownTextbox.CreateGraphics();
 
         container?.Add(this);
@@ -65,6 +68,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region Options
 
+    /// <summary>Specifies the formatting options and culture info for parsing and displaying values.</summary>
     [Browsable(true)]
     [Category("EngineeringNotation")]
     [Description("Specifies the formatting options and culture info for parsing and displaying values.")]
@@ -79,6 +83,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
     }
 
+    /// <summary>Specifies the unit options for parsing and displaying values.</summary>
     [Browsable(true)]
     [Category("EngineeringNotation")]
     [Description("Specifies the unit options for parsing and displaying values.")]
@@ -93,6 +98,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
     }
 
+    /// <summary>Indicates whether math expressions are enabled.</summary>
     [Category("MathEvaluation")]
     [Description("Indicates whether math expressions are enabled.")]
     [DefaultValue(false)]
@@ -103,16 +109,19 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region MinMax
 
+    /// <summary>Minimum value accepted by the editor.</summary>
     [Category("EngineeringNotation")]
-    [Description("Specifies the minimum allowed value (set 'EnableLimits' option to enforce).")]
+    [Description("Minimum value accepted by the editor.")]
     [DefaultValue(Double.MinValue)]
     public double Minimum { get; set; }
 
+    /// <summary>Maximum value accepted by the editor.</summary>
     [Category("EngineeringNotation")]
-    [Description("Specifies the maximum allowed value (set 'EnableLimits' option to enforce).")]
+    [Description("Maximum value accepted by the editor.")]
     [DefaultValue(Double.MaxValue)]
     public double Maximum { get; set; }
 
+    /// <summary>Indicates whether to clip the value to the min/max bounds.</summary>
     [Category("EngineeringNotation")]
     [Description("Indicates whether to clip the value to the min/max bounds.")]
     [DefaultValue(true)]
@@ -122,21 +131,30 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region UpDown
 
+    /// <summary>Specifies the increment value for up/down operations. Determines the amount by which the value is increased/decreased when the up/down button is pressed.</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the increment value for up/down operations. Determines the amount by which the value is increased/decreased when the up/down button is pressed.")]
     [DefaultValue(1.0)]
     public double Increment { get; set; }
 
+    /// <summary>Specifies the multiplicative increment for value on up/down. Determines the amount by which the value is multiplied/divided when the up/down button is pressed (while the
+    /// Shift key is pressed).</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the multiplicative increment for value on up/down. Determines the amount by which the value is multiplied/divided when the up/down button is pressed (while the Shift key is pressed).")]
     [DefaultValue(10.0)]
     public double IncrementMult { get; set; }
 
+    /// <summary>Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.</summary>
     [Category("EngineeringNotation")]
     [Description("Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.")]
     [DefaultValue(1.0)]
-    public bool IsReadOnly { get; set; }
+    public bool IsReadOnly
+    {
+        get => ReadOnly;
+        set => ReadOnly = value;
+    }
 
+    /// <inheritdoc cref="ITechnicalUnitsControl.Value" />
     [Category("EngineeringNotation")]
     [Description("Specifies the (current) numeric value of the control.")]
     [DefaultValue(1.0)]
@@ -169,9 +187,11 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     /// changes.
     public event EventHandler? ValueChanged;
 
+    /// <inheritdoc />
     [ReadOnly(true)]
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    [AllowNull]
     public override string Text
     {
         get => base.Text;
@@ -215,6 +235,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region Overrides
 
+    /// <inheritdoc />
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -226,6 +247,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
     }
 
+    /// <inheritdoc />
     protected override void UpdateEditText()
     {
         if (_initializing)
@@ -242,6 +264,15 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         ValueChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <inheritdoc />
+    protected override void OnTextChanged(EventArgs e)
+    {
+        base.OnTextChanged(e);
+        if (UserEdit && !ChangingText)
+            NotifyDataGridViewValueChange();
+    }
+
+    /// <inheritdoc />
     protected override void OnLostFocus(EventArgs e)
     {
         base.OnLostFocus(e);
@@ -252,16 +283,19 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region UpDownButton
 
+    /// <inheritdoc />
     public override void UpButton()
     {
         _mixin.OnUpButton();
     }
 
+    /// <inheritdoc />
     public override void DownButton()
     {
         _mixin.OnDownButton();
     }
 
+    /// <inheritdoc />
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         // Emulates the up/down button behavior on mouse wheel scroll
@@ -281,6 +315,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region Keyboard
 
+    /// <inheritdoc />
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (_mixin.OnKeyDown(MapKeys(e.KeyCode), MapKeyModifiers(e.Modifiers)))
@@ -289,15 +324,17 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         base.OnKeyDown(e);
     }
 
+    /// <inheritdoc />
     protected override void OnKeyUp(KeyEventArgs e)
     {
         if (_mixin.OnKeyUp(MapKeyModifiers(e.Modifiers)))
             e.Handled = true;
 
-        base.OnKeyDown(e);
+        base.OnKeyUp(e);
     }
 
-    protected override void OnTextBoxKeyPress(object source, KeyPressEventArgs e)
+    /// <inheritdoc />
+    protected override void OnTextBoxKeyPress(object? source, KeyPressEventArgs e)
     {
         base.OnTextBoxKeyPress(source, e);
 
@@ -315,17 +352,17 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
         else if (keyInput.Equals(decimalSeparator) || keyInput.Equals(groupSeparator) || keyInput.Equals(negativeSign))
         {
-            // Decimal separator is OK 
+            // Decimal separator is OK
             NotifyDataGridViewValueChange();
         }
         else if (e.KeyChar == '\b')
         {
-            // Backspace key is OK 
+            // Backspace key is OK
             NotifyDataGridViewValueChange();
         }
         else if ((ModifierKeys & (System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt)) != 0)
         {
-            // Let the edit control handle control and alt key combinations 
+            // Let the edit control handle control and alt key combinations
         }
         else if (e.KeyChar == '\r')
             e.Handled = true;
@@ -333,6 +370,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #endregion
 
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         try
@@ -352,11 +390,13 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     private bool _initializing;
 
+    /// <inheritdoc />
     public void BeginInit()
     {
         _initializing = true;
     }
 
+    /// <inheritdoc />
     public void EndInit()
     {
         _initializing = false;
@@ -368,6 +408,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region IDataGridViewEditingControl Members
 
+    /// <inheritdoc />
     public void ApplyCellStyleToEditingControl(DataGridViewCellStyle dataGridViewCellStyle)
     {
         Font = dataGridViewCellStyle.Font;
@@ -377,13 +418,15 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
             // NumericUpDown control does not support transparent back colors
             var opaqueBackColor = Color.FromArgb(255, dataGridViewCellStyle.BackColor);
             BackColor = opaqueBackColor;
-            EditingControlDataGridView.EditingPanel.BackColor = opaqueBackColor;
+            if (EditingControlDataGridView != null)
+                EditingControlDataGridView.EditingPanel.BackColor = opaqueBackColor;
         }
         else
             BackColor = dataGridViewCellStyle.BackColor;
         TextAlign = TranslateAlignment(dataGridViewCellStyle.Alignment);
     }
 
+    /// <inheritdoc />
     public bool EditingControlWantsInputKey(System.Windows.Forms.Keys keyData, bool dataGridViewWantsInputKey)
     {
         switch (keyData & System.Windows.Forms.Keys.KeyCode)
@@ -443,6 +486,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         return !dataGridViewWantsInputKey;
     }
 
+    /// <inheritdoc />
     public object GetEditingControlFormattedValue(DataGridViewDataErrorContexts context)
     {
         var userEdit = UserEdit;
@@ -460,6 +504,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
     }
 
+    /// <inheritdoc />
     public void PrepareEditingControlForEdit(bool selectAll)
     {
         if (Controls[1] is TextBox textBox)
@@ -471,24 +516,31 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
     }
 
+    /// <inheritdoc />
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public DataGridView? EditingControlDataGridView { get; set; }
 
+    /// <inheritdoc />
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    [AllowNull]
     public object EditingControlFormattedValue
     {
         get => Text;
         set => Text = value as string ?? String.Empty;
     }
 
+    /// <inheritdoc />
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int EditingControlRowIndex { get; set; }
 
+    /// <inheritdoc />
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool EditingControlValueChanged { get; set; }
 
+    /// <inheritdoc />
     public Cursor EditingPanelCursor => Cursor;
 
+    /// <inheritdoc />
     public bool RepositionEditingControlOnValueChange => false;
 
     #endregion

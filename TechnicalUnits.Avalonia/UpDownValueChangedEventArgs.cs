@@ -1,4 +1,4 @@
-﻿using Avalonia.Interactivity;
+using Avalonia.Interactivity;
 
 namespace TechnicalUnits.Avalonia;
 
@@ -7,6 +7,7 @@ namespace TechnicalUnits.Avalonia;
 /// </summary>
 public class UpDownValueChangedEventArgs : RoutedEventArgs
 {
+    /// <summary>The value before the change.</summary>
     public UpDownValueChangedEventArgs(RoutedEvent routedEvent, double? oldValue, double? newValue)
         : base(routedEvent)
     {
@@ -14,7 +15,9 @@ public class UpDownValueChangedEventArgs : RoutedEventArgs
         NewValue = newValue;
     }
 
+    /// <summary>The value after the change.</summary>
     public double? NewValue { get; }
 
+    /// <summary>The value before the change.</summary>
     public double? OldValue { get; }
 }

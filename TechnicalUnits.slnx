@@ -1,16 +1,18 @@
 <Solution>
-  <Folder Name="/Demo/">
-    <Project Path="Demo/DemoAvalonia/DemoAvalonia.csproj" />
-    <Project Path="Demo/DemoConsole/DemoConsole.csproj" />
-    <Project Path="Demo/DemoWinForms/DemoWinForms.csproj" />
-  </Folder>
-  <Folder Name="/Tests/">
-    <Project Path="Tests/TechnicalUnits.Tests/TechnicalUnits.Tests.csproj" />
-  </Folder>
-  <Project Path="TechnicalUnits.Avalonia/TechnicalUnits.Avalonia.csproj" />
-  <Project Path="TechnicalUnits.WinForms/TechnicalUnits.WinForms.csproj" />
-  <Project Path="TechnicalUnits/TechnicalUnits.csproj" />
-  <Properties Name="ExtensibilityGlobals" Scope="PostLoad">
-    <Property Name="FileExplorer" />
-  </Properties>
+    <Folder Name="/Demo/">
+        <Project Path="Demo/DemoAvalonia/DemoAvalonia.csproj"/>
+        <Project Path="Demo/DemoConsole/DemoConsole.csproj"/>
+        <Project Path="Demo/DemoWinForms/DemoWinForms.csproj"/>
+    </Folder>
+    <Folder Name="/Tests/">
+        <Project Path="Tests/TechnicalUnits.Avalonia.Tests/TechnicalUnits.Avalonia.Tests.csproj"/>
+        <Project Path="Tests/TechnicalUnits.Tests/TechnicalUnits.Tests.csproj"/>
+        <Project Path="Tests/TechnicalUnits.WinForms.Tests/TechnicalUnits.WinForms.Tests.csproj"/>
+    </Folder>
+    <Project Path="TechnicalUnits.Avalonia/TechnicalUnits.Avalonia.csproj"/>
+    <Project Path="TechnicalUnits.WinForms/TechnicalUnits.WinForms.csproj"/>
+    <Project Path="TechnicalUnits/TechnicalUnits.csproj"/>
+    <Properties Name="ExtensibilityGlobals" Scope="PostLoad">
+        <Property Name="FileExplorer"/>
+    </Properties>
 </Solution>

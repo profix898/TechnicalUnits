@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TechnicalUnits.Internal;
 
@@ -17,6 +17,7 @@ public class TechnicalUnitsControlMixin
 
     private readonly ITechnicalUnitsControlImpl _control;
 
+    /// <summary>Creates shared editing and increment behavior for the supplied control.</summary>
     public TechnicalUnitsControlMixin(ITechnicalUnitsControlImpl control)
     {
         _control = control;
@@ -272,6 +273,7 @@ public class TechnicalUnitsControlMixin
         if (key == Keys.Enter)
         {
             TryUpdateValue();
+            
             return true;
         }
 
@@ -280,12 +282,14 @@ public class TechnicalUnitsControlMixin
             if (key == Keys.Up)
             {
                 OnUpButton();
+                
                 return true;
             }
 
             if (key == Keys.Down)
             {
                 OnDownButton();
+                
                 return true;
             }
         }
@@ -295,6 +299,7 @@ public class TechnicalUnitsControlMixin
         {
             _control.EnableMath = !_control.EnableMath;
             TryUpdateValue();
+            
             return true;
         }
 

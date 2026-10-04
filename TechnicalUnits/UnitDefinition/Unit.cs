@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace TechnicalUnits.UnitDefinition;
 
@@ -50,6 +50,7 @@ public class Unit
 
     #region Overrides of Object
 
+    /// <inheritdoc />
     public override string ToString() => Symbol;
 
     #endregion

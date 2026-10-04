@@ -12,16 +12,24 @@ namespace TechnicalUnits.Tests;
 
 public class RegressionTests
 {
-    private static FormattingOptions Options => new() { NumberFormat = CultureInfo.InvariantCulture.NumberFormat, FractionalPrecision = 9, SignificantDigits = 12 };
+    private static FormattingOptions Options => new FormattingOptions { NumberFormat = CultureInfo.InvariantCulture.NumberFormat, FractionalPrecision = 9, SignificantDigits = 12 };
 
     public static IEnumerable<object[]> RoundTrips()
     {
         foreach (var style in Enum.GetValues<SIStyles>())
-        foreach (var culture in new[] { "", "de-DE", "fr-FR" })
-        foreach (var shorthand in new[] { false, true })
-        for (var exponent = -30; exponent <= 30; exponent += 3)
-        foreach (var mantissa in new[] { -999.125, -1.25, 0, 1.25, 999.125 })
-            yield return new object[] { style, culture, shorthand, mantissa * System.Math.Pow(10, exponent) };
+        {
+            foreach (var culture in new[] { "", "de-DE", "fr-FR" })
+            {
+                foreach (var shorthand in new[] { false, true })
+                {
+                    for (var exponent = -30; exponent <= 30; exponent += 3)
+                    {
+                        foreach (var mantissa in new[] { -999.125, -1.25, 0, 1.25, 999.125 })
+                            yield return new object[] { style, culture, shorthand, mantissa * System.Math.Pow(10, exponent) };
+                    }
+                }
+            }
+        }
     }
 
     [Theory]
@@ -33,6 +41,9 @@ public class RegressionTests
         options.NumberFormat = CultureInfo.GetCultureInfo(culture).NumberFormat;
         options.PrefixOrUnitAsDecimalSeparator = shorthand;
         var text = Formatter.Format(value, SIUnits.Volt, options);
+        
+        Assert.True(Parser.ParseStrict(text, SIUnits.Volt, options).Success, text);
+        
         Close(value, Parser.ParseString(text, SIUnits.Volt, options), text);
     }
 
@@ -51,10 +62,10 @@ public class RegressionTests
     public void ParsesNumbers(string text, double expected) => Close(expected, Parser.ParseString(text, SIUnits.Volt, Options), text);
 
     [Theory]
-    [InlineData(double.Epsilon)]
-    [InlineData(-double.Epsilon)]
-    [InlineData(double.MaxValue)]
-    [InlineData(double.MinValue)]
+    [InlineData(Double.Epsilon)]
+    [InlineData(-Double.Epsilon)]
+    [InlineData(Double.MaxValue)]
+    [InlineData(Double.MinValue)]
     [InlineData(1e-300)]
     [InlineData(1e300)]
     public void ExtremeValuesRoundTrip(double value)
@@ -89,6 +100,7 @@ public class RegressionTests
     public void ReplacingAlternateUnitInvalidatesLookup()
     {
         var units = new UnitOptions(SIUnits.Meter, new[] { Units.Inch });
+        
         Parser.ParseString("1in", units, Options);
         units.AlternateUnits[0] = Units.Centimeter;
         Close(.01, Parser.ParseString("1cm", units, Options));
@@ -103,13 +115,13 @@ public class RegressionTests
     [InlineData("sqrt(4)", 2)]
     [InlineData(".5 + .25", .75)]
     [InlineData("1k5 + 2k", 3500)]
-    public void MathExpressions(string text, double expected)
-        => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
+    public void MathExpressions(string text, double expected) => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
 
     [Fact]
     public void StandardFormatSpecifiersArePreserved()
     {
         var provider = new TechnicalUnitsFormatProvider { FormattingOptions = Options };
+        
         Assert.Equal("1.25", String.Format(provider, "{0:F2}", 1.25));
         Assert.Equal("0012", String.Format(provider, "{0:D4}", 12));
     }
@@ -119,6 +131,7 @@ public class RegressionTests
     {
         var options = Options;
         options.FractionalPrecision = 2;
+        
         Assert.Equal("1 kV", Formatter.Format(999.999, SIUnits.Volt, options));
     }
 
@@ -131,8 +144,10 @@ public class RegressionTests
     public static IEnumerable<object[]> UnitRoundTrips()
     {
         foreach (var unit in UnitsLocator.AllUnits)
-        foreach (var value in new[] { -1.25e-12, 0, 1.25, 1250, 1.25e18 })
-            yield return new object[] { unit, value };
+        {
+            foreach (var value in new[] { -1.25e-12, 0, 1.25, 1250, 1.25e18 })
+                yield return new object[] { unit, value };
+        }
     }
 
     [Theory]
@@ -140,6 +155,9 @@ public class RegressionTests
     public void AllRegisteredUnitsRoundTrip(Unit unit, double value)
     {
         var text = Formatter.Format(value, unit, Options);
+        
+        Assert.True(Parser.ParseStrict(text, unit, Options).Success, text);
+        
         Close(value, Parser.ParseString(text, unit, Options), unit.Name + ": " + text);
     }
 
@@ -149,12 +167,10 @@ public class RegressionTests
     [InlineData("1exaV + 2exaV", 3e18)]
     [InlineData("1E3 + 2", 1002)]
     [InlineData("1E-3 + 2", 2.001)]
-    public void MathUnitsAndExponents(string text, double expected)
-        => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
+    public void MathUnitsAndExponents(string text, double expected) => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
 
     [Fact]
-    public void MathTemperatureConversion()
-        => Close(373.15, new MathEvaluator().Evaluate("100°C", new UnitOptions(SIUnits.Kelvin, new[] { Units.Celsius }), Options, null));
+    public void MathTemperatureConversion() => Close(373.15, new MathEvaluator().Evaluate("100°C", new UnitOptions(SIUnits.Kelvin, new[] { Units.Celsius }), Options, null));
 
     [Fact]
     public void OptionsCloneIsIndependent()
@@ -162,6 +178,7 @@ public class RegressionTests
         var original = Options;
         var clone = original.Clone();
         clone.NumberFormat.NumberDecimalSeparator = ":";
+        
         Assert.Equal(".", original.NumberFormat.NumberDecimalSeparator);
     }
 
@@ -172,6 +189,7 @@ public class RegressionTests
     {
         var options = Options;
         options.FractionalPrecision = precision;
+        
         Assert.Throws<ArgumentOutOfRangeException>(() => Formatter.Format(1.5, SIUnits.Volt, options));
     }
 
@@ -181,8 +199,7 @@ public class RegressionTests
     [InlineData(-.00125)]
     [InlineData(1250)]
     [InlineData(1e24)]
-    public void SimpleFormatRoundTrips(double value)
-        => Close(value, SIUnits.Volt.Parse(SIUnits.Volt.FormatSimple(value), CultureInfo.InvariantCulture));
+    public void SimpleFormatRoundTrips(double value) => Close(value, SIUnits.Volt.Parse(SIUnits.Volt.FormatSimple(value), CultureInfo.InvariantCulture));
 
     [Theory]
     [InlineData("100 [°C>K]", 373.15)]
@@ -191,29 +208,30 @@ public class RegressionTests
     [InlineData("max(1+2;4)", 4)]
     [InlineData("min(1;-2)", -2)]
     [InlineData("(1)+max(2;3)", 4)]
-    public void MathFunctionsAndConversions(string text, double expected)
-        => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
+    public void MathFunctionsAndConversions(string text, double expected) => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
 
     [Fact]
     public void PowersAndNeighboursRoundTripOverDoubleRange()
     {
         for (var exponent = -300; exponent <= 300; exponent++)
-        foreach (var sign in new[] { -1, 1 })
         {
-            var value = sign * System.Math.Pow(10, exponent);
-            foreach (var nearby in new[] { value, double.BitDecrement(value), double.BitIncrement(value) })
+            foreach (var sign in new[] { -1, 1 })
             {
-                var text = Formatter.Format(nearby, SIUnits.Volt, Options);
-                Close(nearby, Parser.ParseString(text, SIUnits.Volt, Options), text);
+                var value = sign * System.Math.Pow(10, exponent);
+                
+                foreach (var nearby in new[] { value, Double.BitDecrement(value), Double.BitIncrement(value) })
+                {
+                    var text = Formatter.Format(nearby, SIUnits.Volt, Options);
+                    Close(nearby, Parser.ParseString(text, SIUnits.Volt, Options), text);
+                }
             }
         }
     }
 
     [Theory]
     [InlineData("100000000000000000000e3", 1e23)]
-    [InlineData("5e-324", double.Epsilon)]
-    public void MathLargeAndSubnormalLiterals(string text, double expected)
-        => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
+    [InlineData("5e-324", Double.Epsilon)]
+    public void MathLargeAndSubnormalLiterals(string text, double expected) => Close(expected, new MathEvaluator().Evaluate(text, SIUnits.Volt, Options, null), text);
 
     [Fact]
     public void PaddingAndForcedSignsRoundTrip()
@@ -228,6 +246,9 @@ public class RegressionTests
         foreach (var value in new[] { -1250d, 0, 1250d })
         {
             var text = Formatter.Format(value, SIUnits.Volt, options);
+            
+            Assert.True(Parser.ParseStrict(text, SIUnits.Volt, options).Success, text);
+            
             Close(value, Parser.ParseString(text, SIUnits.Volt, options), text);
         }
     }
@@ -237,12 +258,17 @@ public class RegressionTests
     {
         foreach (var unit in UnitsLocator.AllUnits)
         {
-            if (unit is not DerivedUnit derived) continue;
+            if (unit is not DerivedUnit derived)
+                continue;
+            
             var options = new UnitOptions(derived.BaseUnit, new[] { derived });
+            
             foreach (var value in new[] { -10d, 0, 10d })
             {
                 var text = value.ToString(CultureInfo.InvariantCulture) + " " + unit.Symbol;
+                
                 Close(derived.ToBase(value), Parser.ParseString(text, options, Options), text);
+
                 // Offset conversions incur cancellation near zero; use an absolute temperature tolerance.
                 if (derived.BaseUnit == SIUnits.Kelvin)
                     Assert.InRange(System.Math.Abs(value - derived.FromBase(derived.ToBase(value))), 0, 1e-12);
@@ -266,15 +292,21 @@ public class RegressionTests
     public void DuplicateFunctionRegistrationIsCaseInsensitive()
     {
         var evaluator = new MathEvaluator();
+        
         Assert.Throws<ArgumentException>(() => evaluator.RegisterFunction("SQRT", new FunctionExpression("sqrt")));
+        
         Close(2, evaluator.Evaluate("SQRT(4)", SIUnits.Volt, Options, null));
     }
 
     internal static void Close(double expected, double actual, string? context = null)
     {
-        Assert.True(double.IsFinite(actual), $"{context}: expected {expected:R}, got {actual:R}");
-        var tolerance = System.Math.Max(double.Epsilon, System.Math.Abs(expected) * 2e-11);
+        Assert.True(Double.IsFinite(actual), $"{context}: expected {expected:R}, got {actual:R}");
+        
+        var tolerance = System.Math.Max(Double.Epsilon, System.Math.Abs(expected) * 2e-11);
+        
         Assert.True(System.Math.Abs(expected - actual) <= tolerance, $"{context}: expected {expected:R}, got {actual:R}");
-        if (expected != 0) Assert.NotEqual(0, actual);
+        
+        if (expected != 0)
+            Assert.NotEqual(0, actual);
     }
 }

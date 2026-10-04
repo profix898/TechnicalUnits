@@ -10,16 +10,16 @@ namespace TechnicalUnits.Formatting;
 /// <para>
 /// Supports the following format specifiers:
 /// <list type="bullet">
-///   <item><c>SI</c> or <c>SI0</c>-<c>SI9</c> – SI notation with optional precision (e.g., "25n", "1.5k")</item>
+///   <item><c>SI</c> or <c>SI0</c>-<c>SI15</c> – SI notation with optional precision (e.g., "25n", "1.5k")</item>
 /// </list>
 /// </para>
 /// <para>
-/// Usage requires wrapping the interpolated string with the <see cref="FormattableStringExtensions.SI"/> 
+/// Usage requires wrapping the interpolated string with the <see cref="FormattableStringExtensions.SI(FormattableString)" />
 /// extension method:
 /// <code>
 /// double thickness = 25e-9;
 /// string result = SI($"Thickness = {thickness:SI}", "m");  // "Thickness = 25 nm"
-/// string result2 = SI($"Value = {thickness:SI3}", "m");    // "Thickness = 25.0 nm"
+/// string result2 = SI($"Value = {thickness:SI3}", "m");    // "Value = 25 nm"
 /// </code>
 /// </para>
 /// </remarks>
@@ -41,8 +41,7 @@ public sealed class TechnicalUnitsFormatProvider : IFormatProvider, ICustomForma
     public FormattingOptions FormattingOptions { get; set; } = FormattingOptions.Default;
 
     /// <inheritdoc />
-    public object? GetFormat(Type? formatType)
-        => formatType == typeof(ICustomFormatter) ? this : null;
+    public object? GetFormat(Type? formatType) => formatType == typeof(ICustomFormatter) ? this : null;
 
     /// <inheritdoc />
     public string Format(string? format, object? arg, IFormatProvider? formatProvider)
@@ -66,9 +65,7 @@ public sealed class TechnicalUnitsFormatProvider : IFormatProvider, ICustomForma
                 && arg is not ulong
                 && arg is not ushort
                 && arg is not sbyte)
-            {
                 return FormatDefault(format, arg, FormattingOptions.NumberFormat);
-            }
 
             var value = Convert.ToDouble(arg);
             var options = GetFormattingOptionsWithPrecision(format, upperFormat);

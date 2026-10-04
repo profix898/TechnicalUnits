@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using TechnicalUnits.Formatting;
 using TechnicalUnits.Math;
 
@@ -10,10 +11,11 @@ namespace TechnicalUnits;
 /// </summary>
 public static class TechnicalUnitsControlExtensions
 {
-    private static readonly Lazy<MathEvaluator> _mathEval = new Lazy<MathEvaluator>(() => new MathEvaluator());
+    // Weak keys avoid extending a control's lifetime. Each cache belongs to one control.
+    private static readonly ConditionalWeakTable<ITechnicalUnitsControl, MathEvaluator> Evaluators = new ConditionalWeakTable<ITechnicalUnitsControl, MathEvaluator>();
 
     /// <summary>Converts a value to its formatted text representation.</summary>
-    public static string ConvertValueToText(this ITechnicalUnitsControl control, object value)
+    public static string ConvertValueToText(this ITechnicalUnitsControl control, object? value)
     {
         if (value is not double doubleValue)
             return String.Empty;
@@ -28,7 +30,7 @@ public static class TechnicalUnitsControlExtensions
     /// <remarks>On failure to convert text to value, the function does not throw exceptions,
     /// but returns a list of errors and potentially a null value. The caller is responsible
     /// for deciding on an appropriate action or UI response.</remarks>
-    public static double? ConvertTextToValue(this ITechnicalUnitsControl control, object value, List<Exception>? errors = null)
+    public static double? ConvertTextToValue(this ITechnicalUnitsControl control, object? value, List<Exception>? errors = null)
     {
         if (value is not string text)
             return 0.0;
@@ -49,7 +51,13 @@ public static class TechnicalUnitsControlExtensions
         {
             double result;
             if (control.EnableMath)
-                result = _mathEval.Value.Evaluate(text, control.UnitOptions, control.FormattingOptions, errors);
+            {
+                var evaluator = Evaluators.GetValue(control, _ => new MathEvaluator());
+                lock (evaluator)
+                {
+                    result = evaluator.Evaluate(text, control.UnitOptions, control.FormattingOptions, errors);
+                }
+            }
             else
                 result = Parser.ParseString(text, control.UnitOptions, control.FormattingOptions, errors);
 
@@ -58,6 +66,7 @@ public static class TechnicalUnitsControlExtensions
         catch (Exception ex)
         {
             errors?.Add(ex);
+            
             return null;
         }
     }
@@ -75,12 +84,14 @@ public static class TechnicalUnitsControlExtensions
         if (value < control.Minimum)
         {
             errors?.Add(new ArgumentOutOfRangeException(nameof(value), $"Value {value:e} out of lower bounds [{control.Minimum:e}; {control.Maximum:e}]."));
+            
             return control.Minimum;
         }
 
         if (value > control.Maximum)
         {
             errors?.Add(new ArgumentOutOfRangeException(nameof(value), $"Value {value:e} out of upper bounds [{control.Minimum:e}; {control.Maximum:e}]."));
+            
             return control.Maximum;
         }
 

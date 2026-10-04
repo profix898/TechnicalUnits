@@ -1,4 +1,4 @@
-﻿using TechnicalUnits.Formatting;
+using TechnicalUnits.Formatting;
 
 namespace TechnicalUnits;
 
@@ -29,12 +29,12 @@ public interface ITechnicalUnitsControl
     #region MinMax
 
     /// <summary>
-    /// Specifies the minimum allowed value (set 'EnableLimits' option to enforce).
+    /// Minimum value accepted by the editor.
     /// </summary>
     double Minimum { get; set; }
 
     /// <summary>
-    /// Specifies the maximum allowed value (set 'EnableLimits' option to enforce).
+    /// Maximum value accepted by the editor.
     /// </summary>
     double Maximum { get; set; }
 

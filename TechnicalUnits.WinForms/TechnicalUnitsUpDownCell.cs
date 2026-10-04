@@ -7,6 +7,7 @@ using TechnicalUnits.Formatting;
 
 namespace TechnicalUnits.WinForms;
 
+/// <summary>Provides a DataGridView cell with SI formatting and a technical-units editor.</summary>
 public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnitsControl
 {
     private const int ButtonMargin = 8; // Margin between the text and buttons
@@ -23,6 +24,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
     private double _minimum;
     private UnitOptions _unitOptions;
 
+    /// <summary>Provides a DataGridView cell with SI formatting and a technical-units editor.</summary>
     public TechnicalUnitsUpDownCell()
     {
         FormattingOptions = _formattingOptions = new FormattingOptions();
@@ -37,6 +39,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
 
     #region Options
 
+    /// <summary>Specifies the formatting options and culture info for parsing and displaying values.</summary>
     [Browsable(true)]
     [Category("EngineeringNotation")]
     [Description("Specifies the formatting options and culture info for parsing and displaying values.")]
@@ -54,6 +57,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         }
     }
 
+    /// <summary>Specifies the unit options for parsing and displaying values.</summary>
     [Browsable(true)]
     [Category("EngineeringNotation")]
     [Description("Specifies the unit options for parsing and displaying values.")]
@@ -71,6 +75,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         }
     }
 
+    /// <summary>Indicates whether math expressions are enabled.</summary>
     [Category("MathEvaluation")]
     [Description("Indicates whether math expressions are enabled.")]
     [DefaultValue(false)]
@@ -92,8 +97,9 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
 
     #region MinMax
 
+    /// <summary>Minimum value accepted by the editor.</summary>
     [Category("EngineeringNotation")]
-    [Description("Specifies the minimum allowed value (set 'EnableLimits' option to enforce).")]
+    [Description("Minimum value accepted by the editor.")]
     [DefaultValue(Double.MinValue)]
     public double Minimum
     {
@@ -109,8 +115,9 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         }
     }
 
+    /// <summary>Maximum value accepted by the editor.</summary>
     [Category("EngineeringNotation")]
-    [Description("Specifies the maximum allowed value (set 'EnableLimits' option to enforce).")]
+    [Description("Maximum value accepted by the editor.")]
     [DefaultValue(Double.MaxValue)]
     public double Maximum
     {
@@ -126,6 +133,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         }
     }
 
+    /// <summary>Indicates whether to clip the value to the min/max bounds.</summary>
     [Category("EngineeringNotation")]
     [Description("Indicates whether to clip the value to the min/max bounds.")]
     [DefaultValue(true)]
@@ -147,6 +155,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
 
     #region UpDown
 
+    /// <summary>Specifies the increment value for up/down operations. Determines the amount by which the value is increased/decreased when the up/down button is pressed.</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the increment value for up/down operations. Determines the amount by which the value is increased/decreased when the up/down button is pressed.")]
     [DefaultValue(1.0)]
@@ -164,6 +173,8 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         }
     }
 
+    /// <summary>Specifies the multiplicative increment for value on up/down. Determines the amount by which the value is multiplied/divided when the up/down button is pressed (while the
+    /// Shift key is pressed).</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the multiplicative increment for value on up/down. Determines the amount by which the value is multiplied/divided when the up/down button is pressed (while the Shift key is pressed).")]
     [DefaultValue(10.0)]
@@ -181,6 +192,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         }
     }
 
+    /// <summary>Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.</summary>
     [Category("EngineeringNotation")]
     [Description("Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.")]
     [DefaultValue(1.0)]
@@ -198,10 +210,11 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         }
     }
 
+    /// <summary>Specifies the (current) numeric value of the control.</summary>
     [Category("EngineeringNotation")]
     [Description("Specifies the (current) numeric value of the control.")]
     [DefaultValue(1.0)]
-    public double Value
+    public new double Value
     {
         get => _defaultValue;
         set
@@ -221,6 +234,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
     /// changes.
     public event EventHandler? ValueChanged;
 
+    /// <inheritdoc cref="ITechnicalUnitsControl.Text" />
     [ReadOnly(true)]
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -230,26 +244,25 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
 
     #region Overrides of DataGridViewTextBoxCell
 
+    /// <inheritdoc />
     public override object Clone()
     {
-        var technicalUnitsCell = base.Clone() as TechnicalUnitsUpDownCell;
-        if (technicalUnitsCell != null)
-        {
-            technicalUnitsCell.FormattingOptions = FormattingOptions;
-            technicalUnitsCell.UnitOptions = UnitOptions;
-            technicalUnitsCell.EnableMath = EnableMath;
-            technicalUnitsCell.Minimum = Minimum;
-            technicalUnitsCell.Maximum = Maximum;
-            technicalUnitsCell.ClipValueToMinMax = ClipValueToMinMax;
-            technicalUnitsCell.Increment = Increment;
-            technicalUnitsCell.IncrementMult = IncrementMult;
-            technicalUnitsCell.IsReadOnly = IsReadOnly;
-        }
+        var technicalUnitsCell = (TechnicalUnitsUpDownCell) base.Clone();
+        technicalUnitsCell.FormattingOptions = FormattingOptions;
+        technicalUnitsCell.UnitOptions = UnitOptions;
+        technicalUnitsCell.EnableMath = EnableMath;
+        technicalUnitsCell.Minimum = Minimum;
+        technicalUnitsCell.Maximum = Maximum;
+        technicalUnitsCell.ClipValueToMinMax = ClipValueToMinMax;
+        technicalUnitsCell.Increment = Increment;
+        technicalUnitsCell.IncrementMult = IncrementMult;
+        technicalUnitsCell.IsReadOnly = IsReadOnly;
 
         return technicalUnitsCell;
     }
 
-    public override void InitializeEditingControl(int rowIndex, object initialFormattedValue, DataGridViewCellStyle dataGridViewCellStyle)
+    /// <inheritdoc />
+    public override void InitializeEditingControl(int rowIndex, object? initialFormattedValue, DataGridViewCellStyle dataGridViewCellStyle)
     {
         base.InitializeEditingControl(rowIndex, initialFormattedValue, dataGridViewCellStyle);
 
@@ -269,6 +282,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         technicalUnitsUpDown.EditingControlFormattedValue = initialFormattedValue as string ?? String.Empty;
     }
 
+    /// <inheritdoc />
     [EditorBrowsable(EditorBrowsableState.Advanced)]
     public override void DetachEditingControl()
     {
@@ -278,6 +292,7 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         base.DetachEditingControl();
     }
 
+    /// <inheritdoc />
     protected override Size GetPreferredSize(Graphics graphics, DataGridViewCellStyle cellStyle, int rowIndex, Size constraintSize)
     {
         if (DataGridView == null)
@@ -290,9 +305,13 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         return preferredSize;
     }
 
+    /// <inheritdoc />
     protected override Rectangle GetErrorIconBounds(Graphics graphics, DataGridViewCellStyle cellStyle, int rowIndex)
     {
         var errorIconBounds = base.GetErrorIconBounds(graphics, cellStyle, rowIndex);
+        if (DataGridView == null)
+            return Rectangle.Empty;
+        
         if (DataGridView.RightToLeft == RightToLeft.Yes)
             errorIconBounds.X = errorIconBounds.Left + ButtonsWidth;
         else
@@ -301,13 +320,17 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         return errorIconBounds;
     }
 
-    public override object ParseFormattedValue(object formattedValue, DataGridViewCellStyle cellStyle, TypeConverter formattedValueTypeConverter, TypeConverter valueTypeConverter)
+    /// <inheritdoc />
+    public override object? ParseFormattedValue(object? formattedValue, DataGridViewCellStyle cellStyle, TypeConverter? formattedValueTypeConverter,
+                                                TypeConverter? valueTypeConverter)
         => this.ConvertTextToValue(formattedValue);
 
-    protected override object GetFormattedValue(object? value, int rowIndex, ref DataGridViewCellStyle cellStyle, TypeConverter valueTypeConverter,
-                                                TypeConverter formattedValueTypeConverter, DataGridViewDataErrorContexts context)
+    /// <inheritdoc />
+    protected override object? GetFormattedValue(object? value, int rowIndex, ref DataGridViewCellStyle cellStyle, TypeConverter? valueTypeConverter,
+                                                 TypeConverter? formattedValueTypeConverter, DataGridViewDataErrorContexts context)
         => this.ConvertValueToText(value);
 
+    /// <inheritdoc />
     public override bool KeyEntersEditMode(KeyEventArgs e)
     {
         var isCtrl = e.Shift || e.Alt || e.Control;
@@ -317,10 +340,13 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
         return !isCtrl && (isSign || isDigit);
     }
 
+    /// <inheritdoc />
     public override Type EditType => typeof(TechnicalUnitsUpDown);
 
+    /// <inheritdoc />
     public override Type FormattedValueType => typeof(string);
 
+    /// <inheritdoc />
     public override Type ValueType => typeof(double);
 
     #endregion
@@ -333,10 +359,12 @@ public class TechnicalUnitsUpDownCell : DataGridViewTextBoxCell, ITechnicalUnits
             && editingControl.EditingControlRowIndex == rowIndex)
         {
             technicalUnitsUpDown = editingControl;
+            
             return true;
         }
 
         technicalUnitsUpDown = null;
+        
         return false;
     }
 

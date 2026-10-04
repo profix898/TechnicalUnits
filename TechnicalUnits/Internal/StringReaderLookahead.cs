@@ -116,6 +116,7 @@ internal class StringReaderLookahead : StringReader
             line.Append((char) ch);
             ch = Read();
         }
+        
         if (ch == '\r' && Peek() == '\n')
             Read(); // Read the \n from a \r\n line break
 

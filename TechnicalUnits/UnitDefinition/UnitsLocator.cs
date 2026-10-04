@@ -22,127 +22,55 @@ public static class UnitsLocator
     {
         Register([
             // SI Base Units
-            SIUnits.Second,
-            SIUnits.Meter,
-            SIUnits.Kilogram,
-            SIUnits.Ampere,
-            SIUnits.Kelvin,
-            SIUnits.Mol,
-            SIUnits.Candela,
+            SIUnits.Second, SIUnits.Meter, SIUnits.Kilogram, SIUnits.Ampere, SIUnits.Kelvin, SIUnits.Mol, SIUnits.Candela,
 
             // SI Derived Units
-            SIUnits.Radian,
-            SIUnits.Degree,
-            SIUnits.Steradian,
-            SIUnits.Hertz,
-            SIUnits.Newton,
-            SIUnits.Pascal,
-            SIUnits.Joule,
-            SIUnits.Watt,
-            SIUnits.Coulomb,
-            SIUnits.Volt,
-            SIUnits.Farad,
-            SIUnits.Ohm,
-            SIUnits.Siemens,
-            SIUnits.Weber,
-            SIUnits.Tesla,
-            SIUnits.Henry,
-            SIUnits.Lumen,
-            SIUnits.Lux,
-            SIUnits.Becquerel,
-            SIUnits.Gray,
-            SIUnits.Sievert,
-            SIUnits.CatalyticActivity,
+            SIUnits.Radian, SIUnits.Degree, SIUnits.Steradian, SIUnits.Hertz, SIUnits.Newton, SIUnits.Pascal, SIUnits.Joule, SIUnits.Watt, SIUnits.Coulomb, SIUnits.Volt,
+            SIUnits.Farad, SIUnits.Ohm, SIUnits.Siemens, SIUnits.Weber, SIUnits.Tesla, SIUnits.Henry, SIUnits.Lumen, SIUnits.Lux, SIUnits.Becquerel, SIUnits.Gray,
+            SIUnits.Sievert, SIUnits.CatalyticActivity,
 
             // (Common) Secondary Units
-            SIUnits.Area,
-            SIUnits.Volume,
-            SIUnits.Speed,
-            SIUnits.Acceleration,
-            SIUnits.VolumetricFlow,
-            SIUnits.AngularVelocity,
+            SIUnits.Area, SIUnits.Volume, SIUnits.Speed, SIUnits.Acceleration, SIUnits.VolumetricFlow, SIUnits.AngularVelocity,
 
             // ChemicalUnits
-            Units.MassDensity,
-            Units.MassConcentration,
-            Units.MolarConcentration,
+            Units.MassDensity, Units.MassConcentration, Units.MolarConcentration,
 
             // ElectricalUnits
-            Units.ElectricField,
-            Units.CurrentDensity,
+            Units.ElectricField, Units.CurrentDensity,
 
             // LengthUnits
-            Units.Millimeter,
-            Units.Centimeter,
-            Units.Kilometer,
-            Units.Micrometer,
-            Units.Nanometer,
-            Units.Inch,
-            Units.Feet,
-            Units.Yard,
-            Units.Mile,
-            Units.NauticalMile,
+            Units.Millimeter, Units.Centimeter, Units.Kilometer, Units.Micrometer, Units.Nanometer, Units.Inch, Units.Feet, Units.Yard, Units.Mile, Units.NauticalMile,
             Units.Mil,
 
             // MagneticalUnits
-            Units.MagneticField,
-            Units.MagneticMoment,
-            Units.MagneticGradient,
+            Units.MagneticField, Units.MagneticMoment, Units.MagneticGradient,
 
             // MassUnits
-            Units.Milligram,
-            Units.Gram,
-            Units.Ounce,
-            Units.Pound,
-            Units.MetricTon,
-            Units.ShortTon,
-            Units.LongTon,
+            Units.Milligram, Units.Gram, Units.Ounce, Units.Pound, Units.MetricTon, Units.ShortTon, Units.LongTon,
 
             // PhysicalUnits
-            Units.DynamicViscosity,
-            Units.MomentOfForce,
-            Units.SurfaceTension,
-            Units.GyromagneticRatio,
-            Units.EnergyDensity,
+            Units.DynamicViscosity, Units.MomentOfForce, Units.SurfaceTension, Units.GyromagneticRatio, Units.EnergyDensity,
 
             // ForceUnits
-            Units.KiloNewton,
-            Units.Dyne,
+            Units.KiloNewton, Units.Dyne,
 
             // PressureUnits
-            Units.KiloPascal,
-            Units.Bar,
-            Units.Millibar,
-            Units.Atmosphere,
-            Units.Torr,
-            Units.PSI,
+            Units.KiloPascal, Units.Bar, Units.Millibar, Units.Atmosphere, Units.Torr, Units.PSI,
 
             // EnergyUnits
-            Units.Calorie,
-            Units.Kilocalorie,
-            Units.KilowattHour,
-            Units.Electronvolt,
-            Units.BTU,
+            Units.Calorie, Units.Kilocalorie, Units.KilowattHour, Units.Electronvolt, Units.BTU,
 
             // SpeedUnits
-            Units.Knot,
-            Units.Mach,
+            Units.Knot, Units.Mach,
 
             // TemperatureUnits
-            Units.Celsius,
-            Units.Fahrenheit,
+            Units.Celsius, Units.Fahrenheit,
 
             // TimeUnits
-            Units.Minute,
-            Units.Hour,
-            Units.Day,
-            Units.Week,
+            Units.Minute, Units.Hour, Units.Day, Units.Week,
 
             // VolumetricUnits
-            Units.Liter,
-            Units.Pint,
-            Units.Quart,
-            Units.Gallon,
+            Units.Liter, Units.Pint, Units.Quart, Units.Gallon,
 
             // FlowUnits
             Units.LiterPerMinute,

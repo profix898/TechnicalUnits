@@ -19,8 +19,7 @@ public static class FormattableStringExtensions
     /// string result = SI($"Thickness = {value:SI}m");  // "Thickness = 25 nm"
     /// </code>
     /// </example>
-    public static string SI(FormattableString formattable)
-        => formattable.ToString(TechnicalUnitsFormatProvider.Default);
+    public static string SI(FormattableString formattable) => formattable.ToString(TechnicalUnitsFormatProvider.Default);
 
     /// <summary>
     /// Formats an interpolated string using SI notation with a specified unit symbol.
@@ -36,10 +35,7 @@ public static class FormattableStringExtensions
     /// </example>
     public static string SI(FormattableString formattable, string unitSymbol)
     {
-        var provider = new TechnicalUnitsFormatProvider
-        {
-            UnitOptions = new UnitOptions(new Unit(unitSymbol, unitSymbol, Dimension.Dimensionless))
-        };
+        var provider = new TechnicalUnitsFormatProvider { UnitOptions = new UnitOptions(new Unit(unitSymbol, unitSymbol, Dimension.Dimensionless)) };
 
         return formattable.ToString(provider);
     }
@@ -58,10 +54,7 @@ public static class FormattableStringExtensions
     /// </example>
     public static string SI(FormattableString formattable, Unit unit)
     {
-        var provider = new TechnicalUnitsFormatProvider
-        {
-            UnitOptions = new UnitOptions(unit)
-        };
+        var provider = new TechnicalUnitsFormatProvider { UnitOptions = new UnitOptions(unit) };
 
         return formattable.ToString(provider);
     }
@@ -72,6 +65,5 @@ public static class FormattableStringExtensions
     /// <param name="formattable">The interpolated string to format.</param>
     /// <param name="provider">The custom format provider to use.</param>
     /// <returns>The formatted string with SI prefixes applied.</returns>
-    public static string SI(FormattableString formattable, TechnicalUnitsFormatProvider provider)
-        => formattable.ToString(provider);
+    public static string SI(FormattableString formattable, TechnicalUnitsFormatProvider provider) => formattable.ToString(provider);
 }

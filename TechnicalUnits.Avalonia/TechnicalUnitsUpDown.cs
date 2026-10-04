@@ -27,7 +27,7 @@ namespace TechnicalUnits.Avalonia;
 /// <see cref="NumericUpDown" /> providing additional support for engineering notation and unit
 /// formatting. It integrates seamlessly with Avalonia's data binding and styling systems,
 /// making it suitable for modern cross-platform applications.
-/// 
+///
 /// This control is designed for scenarios requiring precise numeric input and display,
 /// such as engineering, scientific, or technical applications. It offers features like
 /// customizable formatting options, unit handling, and value constraints, ensuring
@@ -71,13 +71,11 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     public TechnicalUnitsUpDown()
     {
         _mixin = new TechnicalUnitsControlMixin(this);
+
         // Mutable options and visual content belong to an individual control.
         SetCurrentValue(FormattingOptionsProperty, new FormattingOptions());
         SetCurrentValue(UnitOptionsProperty, new UnitOptions());
-        SetCurrentValue(MathModeIconProperty, new TextBlock
-        {
-            Text = "π", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5)
-        });
+        SetCurrentValue(MathModeIconProperty, new TextBlock { Text = "π", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5) });
 
         Initialized += (_, _) =>
         {
@@ -522,7 +520,7 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     }
 
     /// <summary>
-    /// Gets or sets the <see cref="Avalonia.Media.TextAlignment" /> of the <see cref="TechnicalUnitsUpDown" />
+    /// Gets or sets the <see cref="global::Avalonia.Media.TextAlignment" /> of the <see cref="TechnicalUnitsUpDown" />
     /// </summary>
     public TextAlignment TextAlignment
     {
@@ -627,6 +625,8 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     /// <summary>Called when the <see cref="IsReadOnly" /> property value changed.</summary>
     protected virtual void OnIsReadOnlyChanged(bool? oldValue, bool? newValue)
     {
+        if (TextBox != null)
+            TextBox.IsReadOnly = IsReadOnly;
         if (!IsInitialized)
             return;
 
@@ -700,6 +700,7 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
 
     #region Overrides
 
+    /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(NumericUpDown);
 
     /// <inheritdoc />
@@ -714,6 +715,7 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
         if (TextBox != null)
         {
             TextBox.Text = Text;
+            TextBox.IsReadOnly = IsReadOnly;
             TextBox.PointerPressed += TextBoxOnPointerPressed;
             _textBoxTextChangedSubscription = TextBox.GetObservable(TextBox.TextProperty).Subscribe(_ => TextBoxOnTextChanged());
         }

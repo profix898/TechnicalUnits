@@ -51,16 +51,19 @@ internal static class SIPrefixes
             foreach (var ch in prefix)
                 chars.Add(ch);
         }
+        
         foreach (var prefix in PrefixesSINames)
         {
             foreach (var ch in prefix)
                 chars.Add(ch);
         }
+        
         foreach (var prefix in PrefixesSIAz)
         {
             foreach (var ch in prefix)
                 chars.Add(ch);
         }
+        
         return chars;
     }
 
@@ -72,11 +75,13 @@ internal static class SIPrefixes
             if (PrefixesSI[i].Length == 1 && Exponents[i] != 0)
                 map.TryAdd(PrefixesSI[i][0], Exponents[i]);
         }
+        
         for (var i = 0; i < PrefixesSIAz.Length; i++)
         {
             if (PrefixesSIAz[i].Length == 1 && Exponents[i] != 0)
                 map.TryAdd(PrefixesSIAz[i][0], Exponents[i]);
         }
+        
         return map;
     }
 
@@ -187,6 +192,7 @@ internal static class SIPrefixes
         if (IsSIPrefix(str, out _))
         {
             prefix = str;
+            
             return true;
         }
 
@@ -196,6 +202,7 @@ internal static class SIPrefixes
             if (IsExpPrefix(ch) || IsSIPrefix(ch, out _))
             {
                 prefix = ch.ToString();
+                
                 return true;
             }
         }

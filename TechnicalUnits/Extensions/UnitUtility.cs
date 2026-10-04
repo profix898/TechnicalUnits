@@ -1,10 +1,11 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Globalization;
 using TechnicalUnits.Formatting;
 using TechnicalUnits.UnitDefinition;
 
 namespace TechnicalUnits.Extensions;
 
+/// <summary>Provides unit formatting and parsing extension methods.</summary>
 public static partial class UnitUtility
 {
     /// <summary>
