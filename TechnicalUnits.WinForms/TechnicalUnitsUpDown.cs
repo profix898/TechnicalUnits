@@ -9,6 +9,7 @@ using TechnicalUnits.Formatting;
 using TechnicalUnits.Internal;
 using TechnicalUnits.WinForms.Properties;
 using static System.Math;
+using FormsKeys = System.Windows.Forms.Keys;
 
 namespace TechnicalUnits.WinForms;
 
@@ -32,13 +33,16 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     private readonly Icon _mathModeIcon = Resources.MathModeIcon;
 
     private readonly TechnicalUnitsControlMixin _mixin;
-    private readonly Graphics _textBoxGraphics;
-    private readonly ToolTip _toolTipInfo = new ToolTip();
+    private readonly ToolTip _toolTipInfo = new();
 
     private readonly TextBox _upDownTextbox;
+    private readonly EditorMouseWindow _editorMouseWindow;
+    private readonly Panel _underline = new() { Enabled = false, Visible = false, TabStop = false };
+    private Point? _dragOrigin;
+    private bool _dragging;
 
-    private FormattingOptions _formattingOptions = new FormattingOptions();
-    private UnitOptions _unitOptions = new UnitOptions();
+    private FormattingOptions _formattingOptions = new();
+    private UnitOptions _unitOptions = new();
 
     private double _value;
 
@@ -56,12 +60,38 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         Minimum = Double.MinValue;
         Maximum = Double.MaxValue;
         ClipValueToMinMax = true;
+        
         Increment = 1.0;
         IncrementMult = 10.0;
         Value = 1000;
 
         _upDownTextbox = Controls[1] as TextBox ?? throw new InvalidOperationException("The up-down editor has no text box.");
-        _textBoxGraphics = _upDownTextbox.CreateGraphics();
+
+        _upDownTextbox.Controls.Add(_underline);
+
+        // UpDownBase forwards the inner editor's press and release to the parent.
+        MouseDown += EditorMouseDown;
+        
+        _editorMouseWindow = new EditorMouseWindow(this);
+        _editorMouseWindow.AssignHandle(_upDownTextbox.Handle);
+        _upDownTextbox.HandleCreated += (_, _) => _editorMouseWindow.AssignHandle(_upDownTextbox.Handle);
+        _upDownTextbox.HandleDestroyed += (_, _) => _editorMouseWindow.ReleaseHandle();
+        
+        MouseUp += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+                EndGesture();
+        };
+        _upDownTextbox.MouseCaptureChanged += (_, _) =>
+        {
+            if (!_upDownTextbox.Capture)
+                EndGesture();
+        };
+        _upDownTextbox.Leave += (_, _) =>
+        {
+            EndGesture();
+            _mixin.EndAdjustment();
+        };
 
         container?.Add(this);
     }
@@ -147,7 +177,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     /// <summary>Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.</summary>
     [Category("EngineeringNotation")]
     [Description("Indicates whether the control is read-only. When set to true, the value cannot be edited by the user.")]
-    [DefaultValue(1.0)]
+    [DefaultValue(false)]
     public bool IsReadOnly
     {
         get => ReadOnly;
@@ -157,7 +187,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     /// <inheritdoc cref="ITechnicalUnitsControl.Value" />
     [Category("EngineeringNotation")]
     [Description("Specifies the (current) numeric value of the control.")]
-    [DefaultValue(1.0)]
+    [DefaultValue(1000.0)]
     public double Value
     {
         get
@@ -182,9 +212,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
     }
 
-    /// Raised when the
-    /// <see cref="Value" />
-    /// changes.
+    /// <summary>Raised when the editor accepts a value.</summary>
     public event EventHandler? ValueChanged;
 
     /// <inheritdoc />
@@ -226,9 +254,23 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     public void UpdateText()
     {
         ChangingText = true;
-        base.Text = _mixin.ConvertValueToText(_value);
+        base.Text = _mixin.FormatEditor(_value, out var digit);
         ChangingText = false;
         UserEdit = false;
+        
+        _underline.Visible = digit >= 0;
+        if (digit >= 0)
+        {
+            _upDownTextbox.Select(digit, 0);
+            _upDownTextbox.ScrollToCaret();
+            
+            var start = _upDownTextbox.GetPositionFromCharIndex(digit);
+            var width = TextRenderer.MeasureText(_upDownTextbox.Text[digit].ToString(), Font,
+                                                 Size.Empty, TextFormatFlags.NoPadding).Width;
+            _underline.BackColor = ForeColor;
+            _underline.SetBounds(start.X, Min(_upDownTextbox.ClientSize.Height - 2, start.Y + Font.Height - 2),
+                                 width, Max(1, LogicalToDeviceUnits(1)));
+        }
     }
 
     #endregion
@@ -242,7 +284,8 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
         if (EnableMath)
         {
-            _textBoxGraphics.DrawIcon(_mathModeIcon, _upDownTextbox.Width - _mathModeIcon.Width - 2, (_upDownTextbox.Height - _mathModeIcon.Height) / 2);
+            using var graphics = _upDownTextbox.CreateGraphics();
+            graphics.DrawIcon(_mathModeIcon, _upDownTextbox.Width - _mathModeIcon.Width - 2, (_upDownTextbox.Height - _mathModeIcon.Height) / 2);
             ControlPaint.DrawBorder(e.Graphics, ClientRectangle, Color.SteelBlue, ButtonBorderStyle.Solid);
         }
     }
@@ -268,8 +311,13 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     protected override void OnTextChanged(EventArgs e)
     {
         base.OnTextChanged(e);
+        
         if (UserEdit && !ChangingText)
+        {
+            _mixin.LeaveEditedText();
+            _underline.Visible = false;
             NotifyDataGridViewValueChange();
+        }
     }
 
     /// <inheritdoc />
@@ -315,6 +363,140 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     #region Keyboard
 
+    private void EditorMouseDown(object? sender, MouseEventArgs e)
+    {
+        _mixin.EndAdjustment();
+        
+        if (e.Button == MouseButtons.Left && e.Clicks == 1 && !ReadOnly && Increment != 0 && _upDownTextbox.Bounds.Contains(e.Location))
+            _dragOrigin = _upDownTextbox.PointToClient(PointToScreen(e.Location));
+    }
+
+    // The native EDIT processes a drag selection before WinForms raises MouseMove.
+    // Intercept only undecided or vertical gestures so horizontal selection stays native.
+    private sealed class EditorMouseWindow(TechnicalUnitsUpDown owner) : NativeWindow
+    {
+        private const int WmMouseMove = 0x0200;
+        private const int MkLeftButton = 0x0001;
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WmMouseMove)
+            {
+                var packed = unchecked((int) m.LParam);
+                var position = new Point(unchecked((short) packed), packed >> 16);
+                if (owner.HandleEditorMouseMove(position, (m.WParam & MkLeftButton) != 0))
+                {
+                    m.Result = 0;
+                    
+                    return;
+                }
+            }
+            
+            base.WndProc(ref m);
+        }
+    }
+
+    private bool HandleEditorMouseMove(Point position, bool leftButtonDown)
+    {
+        if (_dragOrigin is not Point origin)
+            return false;
+        if (!leftButtonDown || ReadOnly || Increment == 0)
+        {
+            EndGesture();
+            
+            return false;
+        }
+        
+        var dx = Abs(position.X - origin.X);
+        var dy = origin.Y - position.Y;
+        
+        if (!_dragging)
+        {
+            if (Max(dx, Abs(dy)) < LogicalToDeviceUnits(4))
+                return true;
+            if (dx >= Abs(dy))
+            {
+                EndGesture();
+                
+                return false;
+            }
+            
+            _dragging = true;
+            _upDownTextbox.Capture = true;
+            _mixin.BeginAdjustment();
+        }
+        
+        var distance = LogicalToDeviceUnits(8);
+        var steps = dy / distance;
+        _dragOrigin = new Point(origin.X, origin.Y - (steps * distance));
+        
+        for (var i = 0; i < Abs(steps); i++)
+            Adjust(steps > 0, MapKeyModifiers(ModifierKeys));
+        
+        return true;
+    }
+
+    private void Adjust(bool up, KeyModifiers modifiers)
+    {
+        _mixin.Adjust(up, modifiers);
+        NotifyDataGridViewValueChange();
+    }
+
+    private void EndGesture()
+    {
+        _dragOrigin = null;
+        if (!_dragging)
+            return;
+        
+        _dragging = false;
+        _upDownTextbox.Capture = false;
+        _mixin.EndAdjustment();
+    }
+
+    private bool HandleAdjustmentKey(FormsKeys keyData)
+    {
+        var key = keyData & FormsKeys.KeyCode;
+        var modifiers = keyData & FormsKeys.Modifiers;
+        if (key is FormsKeys.ShiftKey or FormsKeys.ControlKey or FormsKeys.Menu)
+            return false;
+        
+        if (!ReadOnly && Increment != 0 && key is FormsKeys.Up or FormsKeys.Down &&
+            (modifiers == FormsKeys.None || _mixin.IsAdjusting))
+        {
+            _mixin.BeginAdjustment();
+            Adjust(key == FormsKeys.Up, MapKeyModifiers(modifiers));
+            
+            return true;
+        }
+        
+        if (!_mixin.IsAdjusting)
+            return false;
+        
+        if (modifiers == FormsKeys.None && key is FormsKeys.Left or FormsKeys.Right)
+        {
+            _mixin.MovePlace(key == FormsKeys.Left);
+            
+            return true;
+        }
+        
+        EndGesture();
+        _mixin.EndAdjustment();
+        
+        return key is FormsKeys.Enter or FormsKeys.Escape;
+    }
+
+    /// <inheritdoc />
+    protected override void OnTextBoxKeyDown(object? source, KeyEventArgs e)
+    {
+        if (HandleAdjustmentKey(e.KeyData))
+            e.SuppressKeyPress = true;
+        else
+            base.OnTextBoxKeyDown(source, e);
+    }
+
+    /// <inheritdoc />
+    protected override bool ProcessCmdKey(ref Message msg, FormsKeys keyData) => HandleAdjustmentKey(keyData) || base.ProcessCmdKey(ref msg, keyData);
+
     /// <inheritdoc />
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -327,7 +509,15 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     /// <inheritdoc />
     protected override void OnKeyUp(KeyEventArgs e)
     {
-        if (_mixin.OnKeyUp(MapKeyModifiers(e.Modifiers)))
+        var released = e.KeyCode switch
+        {
+            FormsKeys.ShiftKey or FormsKeys.LShiftKey or FormsKeys.RShiftKey => KeyModifiers.Shift,
+            FormsKeys.ControlKey or FormsKeys.LControlKey or FormsKeys.RControlKey => KeyModifiers.Ctrl,
+            FormsKeys.Menu or FormsKeys.LMenu or FormsKeys.RMenu => KeyModifiers.Alt,
+            _ => KeyModifiers.None
+        };
+
+        if (_mixin.OnKeyUp(released))
             e.Handled = true;
 
         base.OnKeyUp(e);
@@ -360,7 +550,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
             // Backspace key is OK
             NotifyDataGridViewValueChange();
         }
-        else if ((ModifierKeys & (System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt)) != 0)
+        else if ((ModifierKeys & (FormsKeys.Control | FormsKeys.Alt)) != 0)
         {
             // Let the edit control handle control and alt key combinations
         }
@@ -423,18 +613,22 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         }
         else
             BackColor = dataGridViewCellStyle.BackColor;
+        
         TextAlign = TranslateAlignment(dataGridViewCellStyle.Alignment);
     }
 
     /// <inheritdoc />
-    public bool EditingControlWantsInputKey(System.Windows.Forms.Keys keyData, bool dataGridViewWantsInputKey)
+    public bool EditingControlWantsInputKey(FormsKeys keyData, bool dataGridViewWantsInputKey)
     {
-        switch (keyData & System.Windows.Forms.Keys.KeyCode)
+        if (_mixin.IsAdjusting && (keyData & FormsKeys.KeyCode) is FormsKeys.Left or FormsKeys.Right or FormsKeys.Enter or FormsKeys.Escape)
+            return true;
+        
+        switch (keyData & FormsKeys.KeyCode)
         {
-            case System.Windows.Forms.Keys.Shift:
-            case System.Windows.Forms.Keys.Alt:
+            case FormsKeys.Shift:
+            case FormsKeys.Alt:
                 return true;
-            case System.Windows.Forms.Keys.Right:
+            case FormsKeys.Right:
             {
                 if (Controls[1] is TextBox textBox)
                 {
@@ -444,7 +638,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
                 }
                 break;
             }
-            case System.Windows.Forms.Keys.Left:
+            case FormsKeys.Left:
             {
                 if (Controls[1] is TextBox textBox)
                 {
@@ -454,16 +648,16 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
                 }
                 break;
             }
-            case System.Windows.Forms.Keys.Down:
+            case FormsKeys.Down:
                 if (Value > Minimum)
                     return true;
                 break;
-            case System.Windows.Forms.Keys.Up:
+            case FormsKeys.Up:
                 if (Value < Maximum)
                     return true;
                 break;
-            case System.Windows.Forms.Keys.Home:
-            case System.Windows.Forms.Keys.End:
+            case FormsKeys.Home:
+            case FormsKeys.End:
             {
                 if (Controls[1] is TextBox textBox)
                 {
@@ -472,7 +666,7 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
                 }
                 break;
             }
-            case System.Windows.Forms.Keys.Delete:
+            case FormsKeys.Delete:
             {
                 if (Controls[1] is TextBox textBox)
                 {
@@ -489,6 +683,9 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
     /// <inheritdoc />
     public object GetEditingControlFormattedValue(DataGridViewDataErrorContexts context)
     {
+        if (_mixin.IsAdjusting)
+            return EditingControlFormattedValue;
+        
         var userEdit = UserEdit;
         try
         {
@@ -556,27 +753,27 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
         EditingControlDataGridView.NotifyCurrentCellDirty(true);
     }
 
-    private static Keys? MapKeys(System.Windows.Forms.Keys keyCode)
+    private static Keys? MapKeys(FormsKeys keyCode)
     {
         return keyCode switch
         {
-            System.Windows.Forms.Keys.Enter => Keys.Enter,
-            System.Windows.Forms.Keys.Up => Keys.Up,
-            System.Windows.Forms.Keys.Down => Keys.Down,
-            System.Windows.Forms.Keys.M => Keys.M,
+            FormsKeys.Enter => Keys.Enter,
+            FormsKeys.Up => Keys.Up,
+            FormsKeys.Down => Keys.Down,
+            FormsKeys.M => Keys.M,
             _ => null
         };
     }
 
-    private static KeyModifiers MapKeyModifiers(System.Windows.Forms.Keys keyModifiers)
+    private static KeyModifiers MapKeyModifiers(FormsKeys keyModifiers)
     {
         var mappedModifiers = KeyModifiers.None;
 
-        if ((keyModifiers & System.Windows.Forms.Keys.Control) == System.Windows.Forms.Keys.Control)
+        if ((keyModifiers & FormsKeys.Control) == FormsKeys.Control)
             mappedModifiers |= KeyModifiers.Ctrl;
-        if ((keyModifiers & System.Windows.Forms.Keys.Shift) == System.Windows.Forms.Keys.Shift)
+        if ((keyModifiers & FormsKeys.Shift) == FormsKeys.Shift)
             mappedModifiers |= KeyModifiers.Shift;
-        if ((keyModifiers & System.Windows.Forms.Keys.Alt) == System.Windows.Forms.Keys.Alt)
+        if ((keyModifiers & FormsKeys.Alt) == FormsKeys.Alt)
             mappedModifiers |= KeyModifiers.Alt;
 
         return mappedModifiers;
@@ -584,10 +781,10 @@ public sealed class TechnicalUnitsUpDown : UpDownBase, ITechnicalUnitsControl, I
 
     private static HorizontalAlignment TranslateAlignment(DataGridViewContentAlignment align)
     {
-        if (((align & DataGridViewContentAlignment.TopRight) | DataGridViewContentAlignment.MiddleRight | DataGridViewContentAlignment.BottomRight) != 0)
+        if ((align & (DataGridViewContentAlignment.TopRight | DataGridViewContentAlignment.MiddleRight | DataGridViewContentAlignment.BottomRight)) != 0)
             return HorizontalAlignment.Right;
 
-        if (((align & DataGridViewContentAlignment.TopCenter) | DataGridViewContentAlignment.MiddleCenter | DataGridViewContentAlignment.BottomCenter) != 0)
+        if ((align & (DataGridViewContentAlignment.TopCenter | DataGridViewContentAlignment.MiddleCenter | DataGridViewContentAlignment.BottomCenter)) != 0)
             return HorizontalAlignment.Center;
 
         return HorizontalAlignment.Left;

@@ -10,10 +10,10 @@
         Title="TechnicalUnits">
     <Grid Margin="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
         <TextBlock Text="Technical Units Demo" FontSize="24" Margin="0,0,0,10" />
-        <TextBlock Grid.Row="1" Text="Change a value to see the accepted number in the log below."
+        <TextBlock Grid.Row="1" TextWrapping="Wrap" Text="Press Up or Down, or drag vertically, to adjust. Left and Right select the underlined digit. Enter or Esc returns to editing. Drag sideways to select text.&#10;Alt uses SI steps, Ctrl uses the fixed increment, Shift scales by 10, and Shift+Alt steps the leading digit."
                    Margin="0,0,0,20" />
         <avalonia:TechnicalUnitsUpDown Grid.Row="2" x:Name="UnitlessInput" />
-        <avalonia:TechnicalUnitsUpDown Grid.Row="3" x:Name="CurrentInput" Unit="{x:Static units:SIUnits.Ampere}" Value="100" />
+        <avalonia:TechnicalUnitsUpDown Grid.Row="3" x:Name="CurrentInput" Unit="{x:Static units:SIUnits.Ampere}" Value="0.350" Increment="0.0001" />
         <avalonia:TechnicalUnitsUpDown Grid.Row="4" x:Name="EnergyInput" Unit="{x:Static units:SIUnits.Joule}" Value="11000" />
         <TextBlock Grid.Row="5" Text="Accepted values — standard / scientific (base units, newest first)" Margin="0,16,0,6" />
         <TextBox Grid.Row="6" x:Name="ValueLog" IsReadOnly="True" AcceptsReturn="True"

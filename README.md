@@ -414,7 +414,9 @@ value remains unchanged. Each control has its own evaluator; access controls fro
 
 ### Increment/Decrement Behavior
 
-The `TechnicalUnitsControlMixin` provides smart up/down behavior based on keyboard modifiers:
+In either desktop editor, press Up or Down or drag vertically to adjust the underlined digit. Left selects the next larger place and Right selects the next smaller place. The selected step survives SI prefix changes, so two Up presses starting at `999 mA` give `1.000 A` and then `1.001 A`. Enter, Escape, clicking in the text, or releasing a drag ends adjustment and keeps the value. Drag horizontally to select text.
+
+During adjustment, Ctrl applies the configured fixed increment. Shift scales by `IncrementMult` (10 by default). The spinner buttons use these modifiers:
 
 | Modifier | Up Action | Down Action |
 |---|---|---|

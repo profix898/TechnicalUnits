@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using TechnicalUnits.Formatting;
 using TechnicalUnits.Internal;
+using static System.Math;
 
 namespace TechnicalUnits;
 
@@ -16,11 +18,87 @@ public class TechnicalUnitsControlMixin
     public const double ApproxEpsilon = 0.01;
 
     private readonly ITechnicalUnitsControlImpl _control;
+    private int? _selectedPower;
+    private KeyModifiers _keyModifiers;
 
     /// <summary>Creates shared editing and increment behavior for the supplied control.</summary>
     public TechnicalUnitsControlMixin(ITechnicalUnitsControlImpl control)
     {
         _control = control;
+    }
+
+    /// <summary>Whether arrows currently adjust a selected decimal place.</summary>
+    public bool IsAdjusting => _selectedPower.HasValue;
+
+    /// <summary>Formats the editing display and identifies the digit to underline.</summary>
+    public string FormatEditor(double value, out int digitIndex) => Formatter.Format(value, _control.UnitOptions, _control.FormattingOptions, _selectedPower, out digitIndex);
+
+    /// <summary>Starts digit adjustment at the engineering units place of the current edit.</summary>
+    public void BeginAdjustment()
+    {
+        if (IsAdjusting || _control.IsReadOnly || _control.Increment == 0)
+            return;
+        
+        var current = _control.Value;
+        if (_control.Text != ConvertValueToText(current))
+        {
+            TryUpdateValue();
+            current = _control.Value;
+        }
+        
+        if (Double.IsNaN(current) || Double.IsInfinity(current))
+            return;
+        
+        var order = current == 0 ? 0 : (int) Floor(Log10(Abs(current)));
+        _selectedPower = Max(-323, 3 * (int) Floor(order / 3.0));
+        _control.UpdateText();
+    }
+
+    /// <summary>Restores normal text editing, keeping the live value.</summary>
+    public void EndAdjustment()
+    {
+        if (!IsAdjusting)
+            return;
+        
+        _selectedPower = null;
+        _control.UpdateText();
+    }
+
+    /// <summary>Leaves adjustment when new editor text has already replaced the display.</summary>
+    public void LeaveEditedText() => _selectedPower = null;
+
+    /// <summary>Moves the selected decimal place one digit left or right.</summary>
+    public void MovePlace(bool left)
+    {
+        if (_selectedPower is not int power)
+            return;
+        
+        var value = _control.Value;
+        var order = value == 0 ? 0 : (int) Floor(Log10(Abs(value)));
+        var next = power + (left ? 1 : -1);
+        if (next < -323 || next > 308 || (!left && value != 0 && next < order - 14))
+            return;
+        
+        _selectedPower = next;
+        _control.UpdateText();
+    }
+
+    /// <summary>Applies a selected-place step or a modifier shortcut during adjustment.</summary>
+    public void Adjust(bool up, KeyModifiers modifiers)
+    {
+        if (_control.IsReadOnly || _control.Increment == 0 || !IsAdjusting)
+            return;
+        
+        if (modifiers == KeyModifiers.None)
+        {
+            var errors = new List<Exception>();
+            var step = Pow(10, _selectedPower!.Value);
+            _control.SetValue(ValidateLimits(_control.Value + (up ? step : -step), errors), errors);
+        }
+        else if (up)
+            OnUpButton(GetStepMode(modifiers));
+        else
+            OnDownButton(GetStepMode(modifiers));
     }
 
     #region TextValueConversion
@@ -75,85 +153,10 @@ public class TechnicalUnitsControlMixin
     /// <item><description>Shift+Alt: Increments at the highest significant position.</description></item>
     /// </list>
     /// </remarks>
-    public void OnUpButton()
-    {
-        var errors = new List<Exception>();
-        var value = _control.Value; // Store the current value
+    public void OnUpButton() => OnUpButton(GetStepMode(_keyModifiers));
 
-        if (_control.IsReadOnly)
-            return;
-
-        // Convert text to value, but do not update the control yet
-        // This is necessary to ensure that the value is valid before we apply the increment
-        if (!String.IsNullOrEmpty(_control.Text) && _control.Text != ConvertValueToText(value))
-            value = ConvertTextToValue(_control.Text, errors) ?? value;
-
-        if (value < 0)
-        {
-            // Complex case, where we have to handle the possibility that the decrement step will
-            // result in values very close to zero, which are not desirable for the modifiers
-            if (keyModifiers.HasFlag(KeyModifiers.Shift) && keyModifiers.HasFlag(KeyModifiers.Alt))
-            {
-                if (value != 0)
-                {
-                    var exp = System.Math.Floor(System.Math.Log10(System.Math.Abs(value))); // Get the exponent of 10 for the value
-                    var dynamicIncrement = System.Math.Pow(10, exp); // Calculate the value of the highest position
-
-                    if (MathHelper.NearlyEqual(dynamicIncrement, -1 * value, ApproxEpsilon)) // Next value would be zero or very close to it
-                        dynamicIncrement = System.Math.Pow(10, System.Math.Floor(System.Math.Log10(System.Math.Abs(value / 10))));
-                    value += dynamicIncrement;
-                }
-                else
-                    value += _control.Increment;
-            }
-            else if (keyModifiers.HasFlag(KeyModifiers.Shift))
-                value *= _control.IncrementMult;
-            else if (keyModifiers.HasFlag(KeyModifiers.Alt))
-            {
-                double exp3 = MathHelper.GetExp3Value(value);
-                var dynamicIncrement = System.Math.Pow(10, 3 * exp3);
-
-                // Decrement at the position before the decimal separator (ignoring the SI prefix following,
-                // i.e. we use the relative decimal separator, not the absolute including the SI prefix)
-                var valueBeforeRelativeDecSep = System.Math.Floor(value / System.Math.Pow(1000, exp3));
-                if (MathHelper.NearlyEqual(dynamicIncrement, -1 * value, ApproxEpsilon) // Next value would be zero or very close to it
-                    || MathHelper.NearlyEqual(valueBeforeRelativeDecSep, -1, ApproxEpsilon)) // The position before the decimal separator is 1
-                    value += dynamicIncrement / 10;
-                else
-                    value += dynamicIncrement;
-            }
-            else
-                value += _control.Increment;
-        }
-        else
-        {
-            // value > 0: Simple direction for incrementing
-            if (keyModifiers.HasFlag(KeyModifiers.Shift) && keyModifiers.HasFlag(KeyModifiers.Alt))
-            {
-                if (value != 0)
-                {
-                    var exp = (int) System.Math.Floor(System.Math.Log10(System.Math.Abs(value))); // Get exponent of 10 for value
-                    value += System.Math.Pow(10, exp); // Increase value by the highest position value
-                }
-                else
-                    value += _control.Increment; // Zero is an exception, since there is no position with any value.
-
-                // Use the increment for this case instead.
-            }
-            else if (keyModifiers.HasFlag(KeyModifiers.Shift))
-                value *= _control.IncrementMult; // Use the multiplicative increment
-            else if (keyModifiers.HasFlag(KeyModifiers.Alt))
-                value += System.Math.Pow(10, 3 * MathHelper.GetExp3Value(value));
-
-            // _control.Increment the position before the decimal separator (ignoring the SI prefix following,
-            // i.e. we use the relative decimal separator, not the absolute including the SI prefix)
-            else
-                value += _control.Increment; // Normal incrementing
-        }
-
-        value = ValidateLimits(value, errors); // Set the value (and update the control text)
-        _control.SetValue(value, errors);
-    }
+    /// <summary>Applies one upward step using the specified increment behavior.</summary>
+    public void OnUpButton(StepMode mode) => Spin(true, mode);
 
     /// <summary>
     /// Handles the down button press, decrementing the value based on current key modifiers.
@@ -167,95 +170,73 @@ public class TechnicalUnitsControlMixin
     /// <item><description>Shift+Alt: Decrements at the highest significant position.</description></item>
     /// </list>
     /// </remarks>
-    public void OnDownButton()
-    {
-        var errors = new List<Exception>();
-        var value = _control.Value; // Store the current value
+    public void OnDownButton() => OnDownButton(GetStepMode(_keyModifiers));
 
+    /// <summary>Applies one downward step using the specified increment behavior.</summary>
+    public void OnDownButton(StepMode mode) => Spin(false, mode);
+
+    private void Spin(bool up, StepMode mode)
+    {
         if (_control.IsReadOnly)
             return;
 
-        // Convert text to value, but do not update the control yet
-        // This is necessary to ensure that the value is valid before we apply the increment
-        if (!String.IsNullOrEmpty(_control.Text) && _control.Text != ConvertValueToText(value))
+        var errors = new List<Exception>();
+        var value = _control.Value;
+        if (!IsAdjusting && !String.IsNullOrEmpty(_control.Text) && _control.Text != ConvertValueToText(value))
             value = ConvertTextToValue(_control.Text, errors) ?? value;
 
-        if (value > 0)
-        {
-            // Complex case, where we have to handle the possibility that the decrement step will
-            // result in values very close to zero, which are not desirable for the modifiers
-            if (keyModifiers.HasFlag(KeyModifiers.Shift) && keyModifiers.HasFlag(KeyModifiers.Alt))
-            {
-                if (value != 0)
-                {
-                    var exp = System.Math.Floor(System.Math.Log10(System.Math.Abs(value))); // Get the exponent of 10 for the value
-                    var dynamicDecrement = System.Math.Pow(10, exp); // Calculate the value of the highest position
-                    if (MathHelper.NearlyEqual(dynamicDecrement, value, ApproxEpsilon)) // Next value would be zero or very close to it
-                        dynamicDecrement = System.Math.Pow(10, System.Math.Floor(System.Math.Log10(System.Math.Abs(value / 10))));
-                    value -= dynamicDecrement;
-                }
-                else
-                {
-                    // Zero is an exception, since there is no position with any value.
-                    // Use the increment for this case instead.
-                    value -= _control.Increment;
-                }
-            }
-            else if (keyModifiers.HasFlag(KeyModifiers.Shift))
-                value /= _control.IncrementMult; // Use the multiplicative increment
-            else if (keyModifiers.HasFlag(KeyModifiers.Alt))
-            {
-                // Decrement at the position before the decimal separator (ignoring the SI prefix following,
-                // i.e. we use the relative decimal separator, not the absolute including the SI prefix)
-                double exp3 = MathHelper.GetExp3Value(value);
-                var dynamicDecrement = System.Math.Pow(10, 3 * exp3);
-                var valueBeforeRelativeDecSep = System.Math.Floor(value / System.Math.Pow(1000, exp3));
-                if (MathHelper.NearlyEqual(dynamicDecrement, value, ApproxEpsilon)
-                    || MathHelper.NearlyEqual(valueBeforeRelativeDecSep, 1, ApproxEpsilon)) // Next value would be zero or very close to it
-                    value -= dynamicDecrement / 10;
-                else
-                    value -= dynamicDecrement;
-            }
-            else
-                value -= _control.Increment; // Normal decrementing
-        }
+        if (mode == StepMode.Multiplicative)
+            value = up ? value * _control.IncrementMult : value / _control.IncrementMult;
         else
         {
-            // value < 0: Simple direction for decrementing
-            if (keyModifiers.HasFlag(KeyModifiers.Shift) && keyModifiers.HasFlag(KeyModifiers.Alt))
-            {
-                if (value != 0)
-                {
-                    var exp = (int) System.Math.Floor(System.Math.Log10(System.Math.Abs(value))); // Get exponent of 10 for value
-                    value -= System.Math.Pow(10, exp); // Increase value by the highest position value
-                }
-                else
-                {
-                    // Zero is an exception, since there is no position with any value.
-                    // Use the increment for this case instead.
-                    value -= _control.Increment;
-                }
-            }
-            else if (keyModifiers.HasFlag(KeyModifiers.Shift))
-                value /= _control.IncrementMult; // Use the multiplicative increment
-            else if (keyModifiers.HasFlag(KeyModifiers.Alt))
-
-                // Increment the position before the decimal separator (ignoring the SI prefix following,
-                // i.e. we use the relative decimal separator, not the absolute including the SI prefix)
-                value -= System.Math.Pow(10, 3 * MathHelper.GetExp3Value(value));
-            else
-                value -= _control.Increment; // Normal incrementing
+            var step = GetAdditiveStep(value, mode, up);
+            value += up ? step : -step;
         }
 
-        value = ValidateLimits(value, errors); // Set the value (and update the control text)
-        _control.SetValue(value, errors);
+        _control.SetValue(ValidateLimits(value, errors), errors);
+    }
+
+    private double GetAdditiveStep(double value, StepMode mode, bool up)
+    {
+        var towardZero = up ? value < 0 : value > 0;
+        var magnitude = Abs(value);
+
+        if (mode == StepMode.LeadingDigit && value != 0)
+        {
+            var step = Pow(10, Floor(Log10(magnitude)));
+            if (towardZero && MathHelper.NearlyEqual(step, magnitude, ApproxEpsilon))
+                return Pow(10, Floor(Log10(magnitude / 10)));
+
+            return step;
+        }
+
+        if (mode == StepMode.SiMagnitude)
+        {
+            var exponent = MathHelper.GetExp3Value(value);
+            var step = Pow(10, 3 * exponent);
+            var integerPart = Floor(value / Pow(1000, exponent));
+            if (towardZero && (MathHelper.NearlyEqual(step, magnitude, ApproxEpsilon) ||
+                               MathHelper.NearlyEqual(integerPart, Sign(value), ApproxEpsilon)))
+                return step / 10;
+
+            return step;
+        }
+
+        return _control.Increment;
     }
 
     #endregion
 
     #region Keyboard
 
-    private KeyModifiers keyModifiers;
+    private static StepMode GetStepMode(KeyModifiers modifiers)
+        => (modifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) switch
+        {
+            KeyModifiers.Shift | KeyModifiers.Alt => StepMode.LeadingDigit,
+            KeyModifiers.Shift => StepMode.Multiplicative,
+            KeyModifiers.Alt => StepMode.SiMagnitude,
+            _ => StepMode.Fixed
+        };
 
     /// <summary>
     /// Handles key down events for the control.
@@ -265,7 +246,7 @@ public class TechnicalUnitsControlMixin
     /// <returns><c>true</c> if the key event was handled; otherwise, <c>false</c>.</returns>
     public bool OnKeyDown(Keys? key, KeyModifiers keyModifiers)
     {
-        this.keyModifiers |= keyModifiers;
+        _keyModifiers |= keyModifiers;
 
         if (key == null)
             return false;
@@ -273,33 +254,33 @@ public class TechnicalUnitsControlMixin
         if (key == Keys.Enter)
         {
             TryUpdateValue();
-            
+
             return true;
         }
 
-        if (this.keyModifiers.HasFlag(KeyModifiers.Shift) || this.keyModifiers.HasFlag(KeyModifiers.Alt) || this.keyModifiers.HasFlag(KeyModifiers.Shift | KeyModifiers.Alt))
+        if ((_keyModifiers & (KeyModifiers.Shift | KeyModifiers.Alt)) != 0)
         {
             if (key == Keys.Up)
             {
                 OnUpButton();
-                
+
                 return true;
             }
 
             if (key == Keys.Down)
             {
                 OnDownButton();
-                
+
                 return true;
             }
         }
 
         // Ctrl+M: Toggle math mode
-        if (this.keyModifiers.HasFlag(KeyModifiers.Ctrl) && key == Keys.M)
+        if (_keyModifiers.HasFlag(KeyModifiers.Ctrl) && key == Keys.M)
         {
             _control.EnableMath = !_control.EnableMath;
             TryUpdateValue();
-            
+
             return true;
         }
 
@@ -313,7 +294,7 @@ public class TechnicalUnitsControlMixin
     /// <returns><c>true</c> if the key event was handled; otherwise, <c>false</c>.</returns>
     public bool OnKeyUp(KeyModifiers keyModifiers)
     {
-        this.keyModifiers &= ~keyModifiers;
+        _keyModifiers &= ~keyModifiers;
 
         return false;
     }

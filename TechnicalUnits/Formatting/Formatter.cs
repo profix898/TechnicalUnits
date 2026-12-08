@@ -26,8 +26,13 @@ public static class Formatter
     /// <param name="unitOptions">Unit and alternate-unit configuration.</param>
     /// <param name="formattingOptions">Display/formatting options (default: <see cref="FormattingOptions.Default" />).</param>
     /// <returns>A formatted string containing the value, SI prefix, and unit symbol.</returns>
-    public static string Format(double value, UnitOptions unitOptions, FormattingOptions? formattingOptions = null)
+    public static string Format(double value, UnitOptions unitOptions, FormattingOptions? formattingOptions = null) => Format(value, unitOptions, formattingOptions, null, out _);
+
+    /// <summary>Formats the quantity and maps the selected base-ten exponent to a character in the displayed mantissa.</summary>
+    internal static string Format(double value, UnitOptions unitOptions, FormattingOptions? formattingOptions,
+                                  int? selectedPower, out int digitIndex)
     {
+        digitIndex = -1;
         formattingOptions ??= FormattingOptions.Default;
 
         if (Double.IsNaN(value) || Double.IsInfinity(value))
@@ -41,6 +46,16 @@ public static class Formatter
         {
             formattingOptions = formattingOptions.Clone();
             formattingOptions.SIStyle = SIStyles.SIStyleFloat;
+        }
+
+        if (selectedPower is int power)
+        {
+            formattingOptions = formattingOptions.Clone();
+            var order = value == 0 ? power : (int) Floor(Log10(Abs(value)));
+            formattingOptions.SignificantDigits = Max(formattingOptions.SignificantDigits, Min(15, order - power + 1));
+            
+            var scale = value == 0 ? 0 : 3 * (int) Floor(order / 3.0);
+            formattingOptions.FractionalPrecision = Max(formattingOptions.FractionalPrecision, Min(15, scale - power));
         }
 
         int sign;
@@ -71,6 +86,41 @@ public static class Formatter
                 numeric = (sign * value).ToString("R", formattingOptions.NumberFormat);
             if (sign > 0 && formattingOptions.ForceSign)
                 numeric = formattingOptions.NumberFormat.PositiveSign + numeric;
+            
+            if (selectedPower is int decimalPower)
+            {
+                var exponentIndex = numeric.IndexOfAny(['E', 'e']);
+                var exponent = exponentIndex < 0 ? 0 : Int32.Parse(numeric.Substring(exponentIndex + 1), formattingOptions.NumberFormat);
+                var suffix = exponentIndex < 0 ? String.Empty : numeric.Substring(exponentIndex);
+                var mantissa = exponentIndex < 0 ? numeric : numeric.Substring(0, exponentIndex);
+                
+                var separator = formattingOptions.NumberFormat.NumberDecimalSeparator;
+                var point = mantissa.IndexOf(separator, StringComparison.Ordinal);
+                if (point < 0)
+                    point = mantissa.Length;
+                
+                var offset = decimalPower - exponent;
+                if (offset >= 0)
+                {
+                    var first = 0;
+                    while (first < point && !Char.IsDigit(mantissa[first]))
+                        first++;
+                    
+                    var padding = Max(0, offset + 1 - (point - first));
+                    mantissa = mantissa.Insert(first, new string('0', padding));
+                    digitIndex = point + padding - 1 - offset;
+                }
+                else
+                {
+                    if (point == mantissa.Length)
+                        mantissa += separator;
+                    digitIndex = point + separator.Length - offset - 1;
+                    mantissa = mantissa.PadRight(Max(mantissa.Length, digitIndex + 1), '0');
+                }
+                
+                numeric = mantissa + suffix;
+            }
+            
             var resultString = new StringBuilder(numeric);
             resultString.Append(formattingOptions.UnitSeparator);
             resultString.Append(unitOptions.Unit);
@@ -99,6 +149,7 @@ public static class Formatter
             value *= 1000;
             exp3--;
         }
+        
         value = Round(value, formattingOptions.FractionalPrecision);
         if (value >= 1000)
         {
@@ -111,8 +162,15 @@ public static class Formatter
         {
             var fallback = formattingOptions.Clone();
             fallback.SIStyle = SIStyles.SIStyleFloat;
-            
-            return Format(sign * value * Pow(1000, exp3), unitOptions, fallback);
+
+            return Format(sign * value * Pow(1000, exp3), unitOptions, fallback, selectedPower, out digitIndex);
+        }
+
+        if (selectedPower is int selected)
+        {
+            var relative = selected - (3 * exp3);
+            formattingOptions.ZeroPrepad = Max(formattingOptions.ZeroPrepad, relative + 1);
+            formattingOptions.ZeroPostpad = Max(formattingOptions.ZeroPostpad, -relative);
         }
 
         var preDec = Truncate(value);
@@ -191,6 +249,12 @@ public static class Formatter
         }
         else
             decSepStr = formattingOptions.NumberFormat.NumberDecimalSeparator;
+
+        if (selectedPower is int place)
+        {
+            var relative = place - (3 * exp3);
+            digitIndex = resultStrBuilder.Length - 1 - relative + (relative < 0 ? decSepStr.Length : 0);
+        }
 
         if (!isPostDecEmpty || formattingOptions.ForceDecimalSeparator || formattingOptions.PrefixOrUnitAsDecimalSeparator)
         {

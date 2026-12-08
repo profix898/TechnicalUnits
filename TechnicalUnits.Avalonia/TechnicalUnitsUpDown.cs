@@ -3,17 +3,19 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
+using Avalonia.VisualTree;
 using TechnicalUnits.Avalonia.Internal;
 using TechnicalUnits.Formatting;
 using TechnicalUnits.Internal;
 using TechnicalUnits.UnitDefinition;
+using AvModifiers = Avalonia.Input.KeyModifiers;
 
 namespace TechnicalUnits.Avalonia;
 
@@ -39,6 +41,12 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
 {
     private readonly TechnicalUnitsControlMixin _mixin;
     private bool _hasTextChanged;
+    private const double DragThreshold = 4;
+    private const double DragStepDistance = 8;
+    private IPointer? _dragPointer;
+    private Point _dragOrigin;
+    private bool _dragging;
+    private DigitUnderline? _underline;
 
     private bool _isInternalUpdate;
 
@@ -71,6 +79,7 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     public TechnicalUnitsUpDown()
     {
         _mixin = new TechnicalUnitsControlMixin(this);
+        AddHandler(KeyDownEvent, OnAdjustmentKey, RoutingStrategies.Tunnel);
 
         // Mutable options and visual content belong to an individual control.
         SetCurrentValue(FormattingOptionsProperty, new FormattingOptions());
@@ -627,6 +636,7 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     {
         if (TextBox != null)
             TextBox.IsReadOnly = IsReadOnly;
+        
         if (!IsInitialized)
             return;
 
@@ -688,12 +698,14 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     {
         _isInternalUpdate = true;
 
-        SetCurrentValue(TextProperty, this.ConvertValueToText(Value));
+        SetCurrentValue(TextProperty, _mixin.FormatEditor(Value, out var digit));
         if (TextBox != null)
             TextBox.Text = Text; // Update TextBox with the new text value
 
         _isInternalUpdate = false;
         _hasTextChanged = false;
+        
+        ShowDigit(digit);
     }
 
     #endregion
@@ -708,20 +720,32 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     {
         if (TextBox != null)
         {
-            TextBox.PointerPressed -= TextBoxOnPointerPressed;
+            EndDrag();
+            _mixin.EndAdjustment();
+            
+            TextBox.RemoveHandler(PointerPressedEvent, TextBoxOnPointerPressed);
+            TextBox.RemoveHandler(PointerMovedEvent, TextBoxOnPointerMoved);
+            TextBox.RemoveHandler(PointerReleasedEvent, TextBoxOnPointerReleased);
+            TextBox.PointerCaptureLost -= TextBoxOnPointerCaptureLost;
             _textBoxTextChangedSubscription?.Dispose();
         }
+        
         TextBox = e.NameScope.Find<TextBox>("PART_TextBox");
         if (TextBox != null)
         {
             TextBox.Text = Text;
             TextBox.IsReadOnly = IsReadOnly;
-            TextBox.PointerPressed += TextBoxOnPointerPressed;
+            
+            TextBox.AddHandler(PointerPressedEvent, TextBoxOnPointerPressed, RoutingStrategies.Tunnel);
+            TextBox.AddHandler(PointerMovedEvent, TextBoxOnPointerMoved, RoutingStrategies.Tunnel);
+            TextBox.AddHandler(PointerReleasedEvent, TextBoxOnPointerReleased, RoutingStrategies.Tunnel);
+            TextBox.PointerCaptureLost += TextBoxOnPointerCaptureLost;
             _textBoxTextChangedSubscription = TextBox.GetObservable(TextBox.TextProperty).Subscribe(_ => TextBoxOnTextChanged());
         }
 
         if (Spinner != null)
             Spinner.Spin -= SpinnerOnSpin;
+        
         Spinner = e.NameScope.Find<Spinner>("PART_Spinner");
         if (Spinner != null)
             Spinner.Spin += SpinnerOnSpin;
@@ -732,6 +756,9 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
     /// <inheritdoc />
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
+        EndDrag();
+        _mixin.EndAdjustment();
+        
         if (_hasTextChanged)
             _mixin.TryUpdateValue();
 
@@ -764,17 +791,171 @@ public class TechnicalUnitsUpDown : TemplatedControl, ITechnicalUnitsControl, IT
 
     #region Private
 
+    private static KeyModifiers GetModifiers(AvModifiers mods)
+    {
+        var result = KeyModifiers.None;
+        if (mods.HasFlag(AvModifiers.Control))
+            result |= KeyModifiers.Ctrl;
+        if (mods.HasFlag(AvModifiers.Shift))
+            result |= KeyModifiers.Shift;
+        if (mods.HasFlag(AvModifiers.Alt))
+            result |= KeyModifiers.Alt;
+        
+        return result;
+    }
+
+    private void OnAdjustmentKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt)
+            return;
+        
+        if (AllowSpin && !IsReadOnly && Increment != 0 && e.Key is Key.Up or Key.Down &&
+            (e.KeyModifiers == AvModifiers.None || _mixin.IsAdjusting))
+        {
+            _mixin.BeginAdjustment();
+            _mixin.Adjust(e.Key == Key.Up, GetModifiers(e.KeyModifiers));
+            e.Handled = true;
+        }
+        else if (_mixin.IsAdjusting && e.KeyModifiers == AvModifiers.None && e.Key is Key.Left or Key.Right)
+        {
+            _mixin.MovePlace(e.Key == Key.Left);
+            e.Handled = true;
+        }
+        else if (_mixin.IsAdjusting)
+        {
+            e.Handled = e.Key is Key.Escape or Key.Enter;
+            EndDrag();
+            _mixin.EndAdjustment();
+        }
+    }
+
+    private void ShowDigit(int index)
+    {
+        if (index < 0 && _underline != null)
+        {
+            (_underline.GetVisualParent() as AdornerLayer)?.Children.Remove(_underline);
+            _underline = null;
+        }
+        
+        if (index < 0 || TextBox == null)
+            return;
+        
+        if (_underline == null)
+        {
+            var presenter = TextBox.FindDescendantOfType<TextPresenter>();
+            if (presenter == null || AdornerLayer.GetAdornerLayer(presenter) is not { } layer)
+                return;
+            
+            _underline = new DigitUnderline(presenter) { IsHitTestVisible = false };
+            AdornerLayer.SetAdornedElement(_underline, presenter);
+            layer.Children.Add(_underline);
+        }
+        
+        _underline.Index = index;
+        _underline.InvalidateVisual();
+    }
+
+    private sealed class DigitUnderline(TextPresenter presenter) : Control
+    {
+        public int Index { get; set; }
+
+        /// <inheritdoc />
+        public override void Render(DrawingContext context)
+        {
+            if (presenter.Foreground == null || Index >= (presenter.Text?.Length ?? 0))
+                return;
+            
+            var bounds = presenter.TextLayout.HitTestTextPosition(Index);
+            var y = bounds.Bottom - 1;
+            context.DrawLine(new Pen(presenter.Foreground, 1.5), new Point(bounds.X, y), new Point(bounds.Right, y));
+        }
+    }
+
     private void TextBoxOnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Pointer.Captured != Spinner)
-            Dispatcher.UIThread.InvokeAsync(() => { e.Pointer.Capture(Spinner); }, DispatcherPriority.Input);
+        _mixin.EndAdjustment();
+        
+        if (e.Pointer.Type != PointerType.Mouse || e.ClickCount != 1 || !AllowSpin || IsReadOnly || Increment == 0 ||
+            e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
+            return;
+
+        _dragPointer = e.Pointer;
+        _dragOrigin = e.GetPosition(this);
+    }
+
+    private void TextBoxOnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (e.Pointer != _dragPointer)
+            return;
+        if (!AllowSpin || IsReadOnly || Increment == 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            EndDrag();
+            
+            return;
+        }
+
+        var position = e.GetPosition(this);
+        var movement = position - _dragOrigin;
+        
+        if (!_dragging)
+        {
+            if (System.Math.Max(System.Math.Abs(movement.X), System.Math.Abs(movement.Y)) < DragThreshold)
+                return;
+            if (System.Math.Abs(movement.X) >= System.Math.Abs(movement.Y))
+            {
+                EndDrag();
+                
+                return;
+            }
+
+            _dragging = true;
+            _mixin.BeginAdjustment();
+            e.Pointer.Capture(TextBox);
+        }
+
+        e.Handled = true;
+        
+        var steps = (int) (-movement.Y / DragStepDistance);
+        if (steps == 0)
+            return;
+
+        _dragOrigin = new Point(_dragOrigin.X, _dragOrigin.Y - (steps * DragStepDistance));
+        var modifiers = GetModifiers(e.KeyModifiers);
+        for (var i = 0; i < System.Math.Abs(steps); i++)
+            _mixin.Adjust(steps > 0, modifiers);
+    }
+
+    private void TextBoxOnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.Pointer == _dragPointer && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            EndDrag();
+    }
+
+    private void TextBoxOnPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (e.Pointer == _dragPointer && e.Pointer.Captured != TextBox)
+            EndDrag();
+    }
+
+    private void EndDrag()
+    {
+        var pointer = _dragPointer;
+        _dragPointer = null;
+        if (_dragging && pointer?.Captured == TextBox)
+            pointer?.Capture(null);
+        if (_dragging)
+            _mixin.EndAdjustment();
+        _dragging = false;
     }
 
     private void TextBoxOnTextChanged()
     {
-        if (TextBox == null)
+        if (TextBox == null || _isInternalUpdate)
             return;
-
+        
+        _mixin.LeaveEditedText();
+        ShowDigit(-1);
+        
         _isInternalUpdate = true;
 
         SetCurrentValue(TextProperty, TextBox.Text ?? String.Empty);

@@ -6,10 +6,12 @@ using TechnicalUnits.Avalonia;
 
 namespace DemoAvalonia;
 
+/// <summary>Displays the Avalonia quantity editors and accepted-value log.</summary>
 public partial class MainWindow : Window
 {
     private readonly List<string> _logEntries = new();
 
+    /// <summary>Creates the demo window and connects the value log.</summary>
     public MainWindow()
     {
         InitializeComponent();
@@ -26,11 +28,14 @@ public partial class MainWindow : Window
             Nullable.Equals(e.OldValue, e.NewValue))
             return;
 
-        var label = control == CurrentInput ? "Current" : control == EnergyInput ? "Energy" : "Unitless";
+        var label = control == CurrentInput ? "Current" :
+            control == EnergyInput ? "Energy" : "Unitless";
         var symbol = control.UnitOptions.Unit.Symbol;
         var suffix = String.IsNullOrEmpty(symbol) ? String.Empty : " " + symbol;
+        
         var standard = value.ToString("G17", CultureInfo.CurrentCulture);
         var scientific = value.ToString("E16", CultureInfo.CurrentCulture);
+        
         _logEntries.Insert(0, $"{DateTime.Now:HH:mm:ss.fff}  {label}: {standard}{suffix} / {scientific}{suffix}");
         if (_logEntries.Count > 200)
             _logEntries.RemoveAt(_logEntries.Count - 1);

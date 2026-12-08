@@ -8,8 +8,8 @@
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.1"/>
+        <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
 
-        <ProjectReference Include="../../TechnicalUnits.WinForms/TechnicalUnits.WinForms.csproj"/>
+        <ProjectReference Include="../../TechnicalUnits.WinForms/TechnicalUnits.WinForms.csproj" />
     </ItemGroup>
 </Project>
